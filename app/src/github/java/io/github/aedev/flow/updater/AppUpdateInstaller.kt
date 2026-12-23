@@ -46,7 +46,7 @@ private const val TAG = "AppUpdateInstaller"
 
 /**
  * Downloads a release in the background and installs it through a platform installer session.
- * Android still asks the user to confirm, and refuses any APK not signed with Flow's key.
+ * Android still asks the user to confirm, and refuses any APK not signed with the key of the installed build.
  */
 @Singleton
 class AppUpdateInstaller

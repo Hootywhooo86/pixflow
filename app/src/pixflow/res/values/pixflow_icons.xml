@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/pixel/make_icons.py. -->
+<resources>
+    <color name="splash_background_dark">#0B0B16</color>
+    <color name="icon_bg_dynamic">#E9E3FF</color>
+    <color name="icon_bg_material_sky">#CFE6FF</color>
+    <color name="icon_bg_material_mint">#C9F5DF</color>
+    <style name="Theme.Flow.Starting.Material.Sky" parent="Theme.SplashScreen.IconBackground">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/pix_icon_fg_sky</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/icon_bg_material_sky</item>
+        <item name="postSplashScreenTheme">@style/Theme.Flow</item>
+    </style>
+    <style name="Theme.Flow.Starting.Material.Mint" parent="Theme.SplashScreen.IconBackground">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/pix_icon_fg_mint</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/icon_bg_material_mint</item>
+        <item name="postSplashScreenTheme">@style/Theme.Flow</item>
+    </style>
+</resources>

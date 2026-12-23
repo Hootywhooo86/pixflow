@@ -68,7 +68,7 @@ import kotlinx.coroutines.withContext
 
 private const val TAG = "ChangelogSheet"
 private const val CHANGELOG_DIR = "changelog"
-private const val RELEASES_URL = "https://github.com/Flow-Tube/Flow/releases"
+private const val RELEASES_URL = "https://github.com/Hootywhooo86/pixflow/releases"
 
 private val ListPadding = 16.dp
 private val RowPadding = 16.dp
@@ -97,7 +97,8 @@ internal fun ChangelogSheet(onDismiss: () -> Unit) {
     val releases by produceState<List<ChangelogRelease>?>(null) {
         value = withContext(Dispatchers.IO) { loadChangelogs(context) }
     }
-    val installed = remember { versionOf(BuildConfig.VERSION_NAME.substringBefore('-')) }
+    // The bundled notes are Flow's, so the installed one is the Flow release this build is made from.
+    val installed = remember { versionOf(BuildConfig.FLOW_BASE_VERSION) }
     var expanded by rememberSaveable { mutableStateOf<List<String>?>(null) }
 
     ModalBottomSheet(

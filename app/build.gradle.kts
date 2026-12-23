@@ -77,6 +77,16 @@ android {
         ndk {
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
         }
+
+        // Pixflow's own identity. Flow's id, versionCode and versionName above stay as Flow writes them,
+        // so a merge never conflicts there and the About page always names the Flow release underneath.
+        // CI numbers its builds with PIXFLOW_BUILD_NUMBER; the updater compares that number, 0 is a local build.
+        val pixflowBuild = providers.environmentVariable("PIXFLOW_BUILD_NUMBER").orNull?.toIntOrNull() ?: 0
+        buildConfigField("String", "FLOW_BASE_VERSION", "\"$versionName\"")
+        buildConfigField("int", "PIXFLOW_BUILD", "$pixflowBuild")
+        applicationId = "com.hootywhooo.pixflow"
+        versionCode = pixflowBuild.coerceAtLeast(1)
+        versionName = providers.gradleProperty("pixflow.version").get()
     }
 
     dependenciesInfo {
@@ -101,7 +111,12 @@ android {
             dimension = "version"
             isDefault = true
             buildConfigField("Boolean", "UPDATER_ENABLED", "true")
-            buildConfigField("String", "DISCORD_APPLICATION_ID", "\"1526515771021328514\"")
+            // Flow's Discord application is not ours to post under; without an id of our own the feature reads as unavailable.
+            buildConfigField(
+                "String",
+                "DISCORD_APPLICATION_ID",
+                "\"${secretValue("pixflowDiscordAppId", "pixflow.discordAppId", "PIXFLOW_DISCORD_APPLICATION_ID")}\"",
+            )
         }
         create("foss") {
             dimension = "version"
@@ -457,4 +472,79 @@ ksp {
 
 hilt {
     enableAggregatingTask = true
+}
+
+// --- Pixflow branding ---
+// Flow's strings.xml files are never edited for the name. This task writes, for every language, only the
+// strings that call the app "Flow", saying "Pixflow" instead, and the result is laid over the app's resources
+// with src/pixflow/res (icons and splash, drawn by scripts/pixel/make_icons.py).
+// scripts/pixel/brand_keep.txt lists the strings that really mean Flow, its engine or its servers.
+@CacheableTask
+abstract class PixflowBrandStrings : DefaultTask() {
+    /** Every values folder's strings.xml, lowest priority first: a build type's string replaces main's. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val strings: ConfigurableFileCollection
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val keepList: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val rules =
+            keepList.get().asFile.readLines().map(String::trim).filter { it.isNotEmpty() && !it.startsWith("#") }
+                .associate { line -> line.substringAfter(' ').trim() to line.substringBefore(' ') }
+        val target = output.get().asFile.apply { deleteRecursively() }
+        val entry = Regex("""<(string|plurals|string-array)\b[^>]*\bname="([^"]+)"[^>]*>.*?</\1>""", RegexOption.DOT_MATCHES_ALL)
+        val comment = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL)
+        // Not the download folders (Music/Flow), and not the Deep Flow mode.
+        val brand = Regex("""(?<![A-Za-z0-9_/])(?<!/ )(?<!Deep[ -])Flow(?![A-Za-z0-9_])""")
+        val seen = mutableSetOf<String>()
+        strings.files.groupBy { it.parentFile.name }.forEach { (folder, files) ->
+            val renamed = linkedMapOf<String, String>()
+            var root = "<resources>"
+            files.forEach { file ->
+                val text = file.readText().replace(comment, "")
+                Regex("<resources[^>]*>").find(text)?.let { if (it.value.length > root.length) root = it.value }
+                entry.findAll(text).forEach { match ->
+                    val name = match.groupValues[2]
+                    seen += name
+                    val open = match.value.substringBefore('>') + ">"
+                    val body = match.value.removePrefix(open)
+                    val changed =
+                        when (rules[name]) {
+                            "keep" -> body
+                            "both" -> body.replace(brand, "Pixflow / Flow")
+                            "deep" -> if ("Deep Flow" in body) body.replace(brand, "Pixflow") else body
+                            else -> body.replace(brand, "Pixflow").replace(Regex("^FLOW(?=</)"), "PIXFLOW")
+                        }
+                    if (changed != body) renamed[name] = open + changed else renamed.remove(name)
+                }
+            }
+            if (renamed.isNotEmpty()) {
+                target.resolve(folder).apply { mkdirs() }.resolve("pixflow_brand.xml").writeText(
+                    renamed.values.joinToString("\n    ", "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n$root\n    ", "\n</resources>\n"),
+                )
+            }
+        }
+        (rules.keys - seen).forEach { logger.warn("brand_keep.txt names a string Flow no longer has: $it") }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val brand =
+            tasks.register<PixflowBrandStrings>("brand${variant.name.replaceFirstChar(Char::uppercase)}Strings") {
+                listOfNotNull("main", variant.flavorName, variant.buildType).forEach { set ->
+                    strings.from(fileTree("src/$set/res") { include("values*/strings.xml") })
+                }
+                keepList.set(rootProject.layout.projectDirectory.file("scripts/pixel/brand_keep.txt"))
+            }
+        variant.sources.res?.addStaticSourceDirectory("src/pixflow/res")
+        variant.sources.res?.addGeneratedSourceDirectory(brand, PixflowBrandStrings::output)
+    }
 }

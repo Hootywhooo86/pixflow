@@ -19,8 +19,8 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val STABLE_RELEASE_API = "https://api.github.com/repos/Flow-Tube/Flow/releases/latest"
-private const val NIGHTLY_RELEASE_API = "https://api.github.com/repos/Flow-Tube/Flow/releases/tags/nightly"
+private const val STABLE_RELEASE_API = "https://api.github.com/repos/Hootywhooo86/pixflow/releases/latest"
+private const val NIGHTLY_RELEASE_API = "https://api.github.com/repos/Hootywhooo86/pixflow/releases/tags/nightly"
 private const val NIGHTLY_CHANNEL = "nightly"
 private const val GITHUB_JSON = "application/vnd.github+json"
 
@@ -127,7 +127,7 @@ class UpdateRepository
                 if (isNightly) {
                     parsed.toNightlyReleaseIfNewer(BuildConfig.NIGHTLY_RUN)
                 } else {
-                    parsed.toAppReleaseIfNewer(BuildConfig.VERSION_NAME, Build.SUPPORTED_ABIS.toList())
+                    parsed.toAppReleaseIfNewer(BuildConfig.VERSION_NAME, BuildConfig.PIXFLOW_BUILD, Build.SUPPORTED_ABIS.toList())
                 }
             dataManager.setLastUpdateCheck(System.currentTimeMillis())
             _latest.value = release

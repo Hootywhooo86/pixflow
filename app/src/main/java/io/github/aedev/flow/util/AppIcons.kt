@@ -9,10 +9,16 @@ data class LauncherIcon(
     val suffix: String,
     @StringRes val nameRes: Int,
     @DrawableRes val iconRes: Int,
-)
+) {
+    /**
+     * Whether the picker offers it. Flow's shaped "Expressive" icons became colours of the one Pixflow mark
+     * (scripts/pixel/make_icons.py), so all but the sunny one would repeat another choice under a wrong name.
+     */
+    val inPicker: Boolean get() = !suffix.startsWith(".IconExpressive") || suffix == ".IconExpressivePlay"
+}
 
 object AppIcons {
-    /** Component name prefix shared by every alias (the application id namespace). */
+    /** Component name prefix shared by every alias: the code's namespace, not the application id. */
     const val NAMESPACE = "io.github.aedev.flow"
 
     /** The alias enabled by default in the manifest. Used as a safe fallback. */

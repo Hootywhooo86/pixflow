@@ -77,6 +77,11 @@ fun DonationsScreen(onNavigateBack: () -> Unit) {
                     textAlign = TextAlign.Center,
                 )
                 Text(
+                    text = stringResource(R.string.pixflow_donations_note),
+                    style = MaterialTheme.typography.titleSmall,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
                     text = stringResource(R.string.support_flow_dev_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

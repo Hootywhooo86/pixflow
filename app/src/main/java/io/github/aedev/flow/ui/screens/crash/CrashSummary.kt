@@ -4,12 +4,13 @@ import java.net.URLEncoder
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-private const val NEW_ISSUE_URL = "https://github.com/Flow-Tube/Flow/issues/new"
+private const val NEW_ISSUE_URL = "https://github.com/Hootywhooo86/pixflow/issues/new"
+/** The code's package, as stack traces show it; the application id differs. */
 private const val APP_PACKAGE = "io.github.aedev.flow"
 private const val MAX_URL_LOG_CHARS = 1_500
 private const val MAX_URL_ACTUAL_CHARS = 300
-private const val UNKNOWN_STEPS = "Not known. Flow crashed during normal use; the stack trace is under Logs."
-private const val EXPECTED = "Flow keeps running."
+private const val UNKNOWN_STEPS = "Not known. Pixflow crashed during normal use; the stack trace is under Logs."
+private const val EXPECTED = "Pixflow keeps running."
 private const val TOP_FRAMES = 6
 private const val OUTER_FRAMES = 2
 private const val CAUSE_FRAMES = 4
@@ -157,7 +158,7 @@ fun CrashSummary.issueUrl(): String {
             device?.let { "device" to it },
             "steps" to UNKNOWN_STEPS,
             "expected" to EXPECTED,
-            "actual" to "Flow crashed with $error".take(MAX_URL_ACTUAL_CHARS),
+            "actual" to "Pixflow crashed with $error".take(MAX_URL_ACTUAL_CHARS),
             "logs" to log,
         )
     return NEW_ISSUE_URL + "?" +

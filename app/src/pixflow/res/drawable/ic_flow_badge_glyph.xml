@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn by scripts/pixel/make_icons.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="36dp"
+    android:viewportWidth="48"
+    android:viewportHeight="36">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M18,9H19V10H21V11H23V12H24V13H26V14H28V15H29V16H31V17H33V19H31V20H29V21H28V22H26V23H24V24H23V25H21V26H19V27H18z" />
+</vector>

@@ -10,6 +10,9 @@ enum class DonationDecision {
     SHOW,
 }
 
+/** Pixflow never asks: the money would go to Flow's developers, and the Support page says so when opened. */
+internal const val DONATION_PROMPT_ENABLED = false
+
 /** Three days to settle in, then at most one ask every 75 days, and never again once declined for good. */
 object DonationSchedule {
     val GRACE_MS: Long = TimeUnit.DAYS.toMillis(3)

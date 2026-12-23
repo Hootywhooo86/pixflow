@@ -2,7 +2,7 @@ package io.github.aedev.flow.data.update
 
 import java.time.Instant
 
-/** A published Flow release that is newer than the running build. */
+/** A published Pixflow release that is newer than the running build. */
 data class AppRelease(
     val version: String,
     val tag: String,
@@ -24,13 +24,20 @@ data class ReleaseApk(
 object AppVersions {
     fun normalize(version: String): String = version.trim().removePrefix("v").substringBefore('-')
 
+    /** A release as the update page names it; [AppRelease.version] carries the build, which alone tells two releases apart. */
+    fun build(
+        versionName: String,
+        build: Int,
+    ): String = if (build > 0) "${normalize(versionName)}-build$build" else normalize(versionName)
+
     fun nightly(run: Int): String = "nightly.$run"
 
     /** The running build as the update page names it: a nightly by its run, so it reads like the release it is compared with. */
     fun installedLabel(
         versionName: String,
         nightlyRun: Int,
-    ): String = if (nightlyRun > 0) nightly(nightlyRun) else normalize(versionName)
+        build: Int = 0,
+    ): String = if (nightlyRun > 0) nightly(nightlyRun) else build(versionName, build)
 
     fun isNewer(
         candidate: String,

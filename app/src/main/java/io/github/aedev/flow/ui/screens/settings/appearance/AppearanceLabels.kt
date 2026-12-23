@@ -14,8 +14,8 @@ internal fun themeVariantLabel(variant: ThemeVariant): Int =
         ThemeVariant.AMOLED -> R.string.appearance_variant_amoled
     }
 
-/** Every alias in manifest order; the order and the set come from [AppIcons], never from this file. */
+/** Every alias the picker offers, in manifest order; the order and the set come from [AppIcons], never from this file. */
 internal val appIconOptions: List<LauncherIcon>
-    get() = AppIcons.ALL
+    get() = AppIcons.ALL.filter { it.inPicker }
 
 internal fun appIconOption(suffix: String): LauncherIcon = AppIcons.icon(suffix)

@@ -1,0 +1,60 @@
+# How app/build.gradle.kts renames the strings that say "Flow". Anything not listed here becomes "Pixflow".
+#   keep <name>  leave as is: it means Flow itself, its engine, its mode names or its servers
+#   both <name>  "Pixflow / Flow": the feature reads files from either app
+#   deep <name>  mentions the app and the Deep Flow mode; renamed only where the translation keeps the words "Deep Flow"
+
+# FlowNeuro, the recommendation engine
+keep settings_flow_engine_header
+keep settings_reset_brain_title
+keep settings_reset_brain_body
+keep flow_control_center
+keep flow_neural_profile_export_subject
+keep import_engine_data
+
+# Deep Flow
+keep deep_flow_mode_title
+keep deep_flow_scrobble_title
+keep taste_learning_paused
+keep deep_flow_on_search_subtitle
+keep deep_flow_enabled_message
+keep deep_flow_disabled_message
+keep deep_flow_expired_message
+keep deep_flow_active_until_disabled
+keep pause_watch_history_subtitle
+deep deep_flow_long_press_hint
+
+# Flow's people, and the donations that go to them
+keep settings_creator_role
+keep settings_item_support_subtitle
+keep support_flow_dev_title
+keep support_flow_dev_desc
+keep support_flow_open_collective
+keep support_flow_patreon
+keep donation_prompt_title
+keep donation_prompt_message
+
+# The bundled changelog is Flow's
+keep whats_new_in_flow
+
+# Flow's original palette, desktop app and servers
+keep theme_name_classic_dark
+keep theme_desc_classic_dark
+keep settings_custom_theme_empty_body
+keep linked_create_body
+keep linked_where_server
+keep linked_store_server
+keep ai_music_attribution_soul_summary
+keep ai_list_source_default
+keep ai_list_source_dialog_body
+keep ai_list_source_reset
+
+# The folders downloads go to are still called Flow
+keep location_downloads_label
+keep location_movies_label
+keep settings_music_folder_label
+
+# Backups from either app can be restored
+both onboarding_import_source_flow
+both import_flow_backup_item_title
+both import_flow_backup_desc
+both settings_backup_restore_flow

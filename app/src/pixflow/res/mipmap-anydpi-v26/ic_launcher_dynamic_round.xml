@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn by scripts/pixel/make_icons.py. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/pix_icon_bg_dynamic" />
+    <foreground android:drawable="@drawable/pix_icon_fg_dynamic" />
+    <monochrome android:drawable="@drawable/pix_icon_monochrome" />
+</adaptive-icon>

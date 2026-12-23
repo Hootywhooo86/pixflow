@@ -40,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.PackageInfoCompat
 import coil3.compose.AsyncImage
+import io.github.aedev.flow.BuildConfig
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.components.settings.SettingsDestination
 import io.github.aedev.flow.ui.components.settings.SettingsPage
@@ -53,11 +54,13 @@ import io.github.aedev.flow.ui.screens.settings.index.DestinationIndex
 private enum class AboutDialog { CHANGELOG, DEVICE, NOTICES }
 
 private const val WEBSITE_URL = "https://flow-tube.org"
-private const val GITHUB_URL = "https://github.com/Flow-Tube/Flow"
+private const val GITHUB_URL = "https://github.com/Hootywhooo86/pixflow"
+private const val FLOW_URL = "https://github.com/Flow-Tube/Flow"
 private const val REDDIT_URL = "https://www.reddit.com/r/Flow_Official/"
 private const val CREATOR_URL = "https://github.com/A-EDev"
 private const val NEWPIPE_URL = "https://github.com/TeamNewPipe/NewPipeExtractor"
-private const val LICENSE_URL = "https://github.com/Flow-Tube/Flow/blob/main/License"
+private const val LICENSE_URL = "https://github.com/Hootywhooo86/pixflow/blob/main/License"
+private const val FLOW_LICENSE_URL = "https://github.com/Flow-Tube/Flow/blob/main/License"
 private const val CREATOR_AVATAR_URL = "https://github.com/A-EDev.png?size=144"
 
 private val LogoSize = 72.dp
@@ -82,9 +85,6 @@ internal fun AboutScreen(
         highlight = highlight,
     ) {
         item("about.header") { AboutHeader() }
-        group(key = "about.creator") {
-            row(AboutIndex.creator.key) { shape -> CreatorRow(shape = shape, onClick = { open(CREATOR_URL) }) }
-        }
         group(key = "about.app", header = R.string.section_app) {
             nav(AboutIndex.changelog, icon = Icons.Outlined.History, showChevron = false, onClick = { dialog = AboutDialog.CHANGELOG })
             nav(
@@ -94,8 +94,19 @@ internal fun AboutScreen(
             )
         }
         group(key = "about.contact", header = R.string.section_contact) {
-            nav(AboutIndex.website, icon = Icons.Outlined.Public, showChevron = false, onClick = { open(WEBSITE_URL) })
             nav(AboutIndex.github, iconRes = R.drawable.ic_github, showChevron = false, onClick = { open(GITHUB_URL) })
+        }
+        group(key = "about.flow", header = R.string.pixflow_section_flow) {
+            nav(
+                AboutIndex.flowCredit,
+                valueText = { stringResource(R.string.pixflow_credit_version, BuildConfig.FLOW_BASE_VERSION) },
+                iconRes = R.drawable.ic_github,
+                showChevron = false,
+                onClick = { open(FLOW_URL) },
+            )
+            row(AboutIndex.creator.key) { shape -> CreatorRow(shape = shape, onClick = { open(CREATOR_URL) }) }
+            nav(AboutIndex.flowLicense, icon = Icons.Outlined.Description, showChevron = false, onClick = { open(FLOW_LICENSE_URL) })
+            nav(AboutIndex.website, icon = Icons.Outlined.Public, showChevron = false, onClick = { open(WEBSITE_URL) })
             nav(AboutIndex.reddit, icon = IconReddit, showChevron = false, onClick = { open(REDDIT_URL) })
         }
         group(key = "about.legal", header = R.string.section_legal) {

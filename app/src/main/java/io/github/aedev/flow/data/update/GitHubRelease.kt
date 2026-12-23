@@ -7,10 +7,11 @@ import java.time.Instant
 
 private val ReleaseJson = Json { ignoreUnknownKeys = true }
 private const val SHA256_PREFIX = "sha256:"
-private const val FOSS_PREFIX = "flow-foss"
-private const val UNIVERSAL_APK = "flow.apk"
-private const val APK_SUFFIX = ".apk"
-private val NightlyApk = Regex("""flow-nightly-(\d+)\.apk""", RegexOption.IGNORE_CASE)
+private const val UNIVERSAL_APK = "pixflow.apk"
+
+/** Pixflow's releases are tagged `v<version>-build<run>`. Flow's own tags carry no build, so none of them match. */
+private val ReleaseTag = Regex("""v?(\d+(?:\.\d+)*)-build(\d{1,9})""")
+private val NightlyApk = Regex("""pixflow-nightly-(\d+)\.apk""", RegexOption.IGNORE_CASE)
 
 @Serializable
 internal data class GitHubRelease(
@@ -32,14 +33,21 @@ internal data class GitHubAsset(
 
 internal fun parseGitHubRelease(json: String): GitHubRelease = ReleaseJson.decodeFromString(GitHubRelease.serializer(), json)
 
-/** [release] as an [AppRelease] when it is newer than [currentVersion], otherwise null. */
+/**
+ * This release as an [AppRelease] when its build is newer than [currentBuild], otherwise null. The build
+ * number is also the APK's versionCode, so it decides alone; a local build (0) compares version names.
+ */
 internal fun GitHubRelease.toAppReleaseIfNewer(
     currentVersion: String,
+    currentBuild: Int,
     supportedAbis: List<String>,
 ): AppRelease? {
-    if (tagName.isBlank() || !AppVersions.isNewer(tagName, currentVersion)) return null
+    val (version, buildText) = ReleaseTag.matchEntire(tagName.trim())?.destructured ?: return null
+    val build = buildText.toInt()
+    val newer = if (currentBuild > 0) build > currentBuild else AppVersions.isNewer(version, currentVersion)
+    if (!newer) return null
     return AppRelease(
-        version = AppVersions.normalize(tagName),
+        version = AppVersions.build(version, build),
         tag = tagName,
         notes = body.orEmpty(),
         publishedAt = publishedAt?.let { runCatching { Instant.parse(it) }.getOrNull() },
@@ -72,24 +80,19 @@ internal fun GitHubRelease.toNightlyReleaseIfNewer(currentRun: Int): AppRelease?
 }
 
 /**
- * The github-flavour APK for this device: the split build for its preferred ABI, else the universal
- * `flow.apk`, else any github APK. Foss builds are never picked; they are signed for other stores.
+ * The APK for this device: the split build for its preferred ABI, else the universal `pixflow.apk`, else a
+ * split for another ABI it runs. Only Pixflow's own file names count, so an APK of Flow's is never picked.
  */
 internal fun selectApk(
     assets: List<GitHubAsset>,
     supportedAbis: List<String>,
 ): GitHubAsset? {
-    val github =
-        assets.filter {
-            it.name.endsWith(APK_SUFFIX, ignoreCase = true) && !it.name.startsWith(FOSS_PREFIX, ignoreCase = true)
-        }
-    val splits = github.filter { asset -> supportedAbis.any { asset.name.equals("flow-$it.apk", ignoreCase = true) } }
-    if (splits.isNotEmpty()) {
-        return supportedAbis.firstNotNullOfOrNull { abi -> splits.firstOrNull { it.name.equals("flow-$abi.apk", ignoreCase = true) } }
-    }
-    val publishesSplits = github.any { it.name.startsWith("flow-", ignoreCase = true) }
-    if (publishesSplits && github.none { it.name.equals(UNIVERSAL_APK, ignoreCase = true) }) return null
-    return github.firstOrNull { it.name.equals(UNIVERSAL_APK, ignoreCase = true) } ?: github.firstOrNull()
+    fun named(name: String) = assets.firstOrNull { it.name.equals(name, ignoreCase = true) }
+
+    fun split(abi: String) = named("pixflow-$abi.apk")
+    return supportedAbis.firstOrNull()?.let(::split)
+        ?: named(UNIVERSAL_APK)
+        ?: supportedAbis.firstNotNullOfOrNull(::split)
 }
 
 private fun GitHubAsset.toReleaseApk(): ReleaseApk =

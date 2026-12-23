@@ -91,11 +91,13 @@ class RoundedCornerShape(
 
     override fun equals(other: Any?): Boolean =
         this === other ||
-            other is RoundedCornerShape &&
-            topStart == other.topStart &&
-            topEnd == other.topEnd &&
-            bottomEnd == other.bottomEnd &&
-            bottomStart == other.bottomStart
+            (
+                other is RoundedCornerShape &&
+                    topStart == other.topStart &&
+                    topEnd == other.topEnd &&
+                    bottomEnd == other.bottomEnd &&
+                    bottomStart == other.bottomStart
+            )
 
     override fun hashCode(): Int =
         31 * (31 * (31 * topStart.hashCode() + topEnd.hashCode()) + bottomEnd.hashCode()) + bottomStart.hashCode()

@@ -2,6 +2,7 @@ package io.github.aedev.flow.ui.pixel
 
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Shapes
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -134,6 +135,7 @@ fun RoundedCornerShape(
 val CircleShape = RoundedCornerShape(percent = 50)
 
 /** Every theme shape as a notched square. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 val PixelShapes =
     Shapes(
         extraSmall = RoundedCornerShape(4.dp),
@@ -141,4 +143,7 @@ val PixelShapes =
         medium = RoundedCornerShape(12.dp),
         large = RoundedCornerShape(16.dp),
         extraLarge = RoundedCornerShape(28.dp),
+        largeIncreased = RoundedCornerShape(20.dp),
+        extraLargeIncreased = RoundedCornerShape(32.dp),
+        extraExtraLarge = RoundedCornerShape(48.dp),
     )

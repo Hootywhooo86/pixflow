@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.pixel.CircularProgressIndicator
-import io.github.aedev.flow.ui.pixel.PixelGlyph
+import io.github.aedev.flow.ui.pixel.PixelPlayerGlyph
 import io.github.aedev.flow.ui.pixel.PixelKeyContent
 import io.github.aedev.flow.ui.pixel.PixelKeyNavy
 import io.github.aedev.flow.ui.pixel.PixelKeyNavyEdge
@@ -237,7 +237,7 @@ fun MediaPlaybackControls(
     ) {
         ElasticControlButton(
             weight = previousWeight,
-            icon = PixelGlyph.PREVIOUS,
+            icon = PixelPlayerGlyph.PREVIOUS,
             contentDescription = stringResource(R.string.previous),
             onClick = {
                 lastClicked = PlaybackButtonType.PREVIOUS
@@ -259,7 +259,7 @@ fun MediaPlaybackControls(
 
         ElasticControlButton(
             weight = playPauseWeight,
-            icon = if (playPauseVisualState) PixelGlyph.PAUSE else PixelGlyph.PLAY,
+            icon = if (playPauseVisualState) PixelPlayerGlyph.PAUSE else PixelPlayerGlyph.PLAY,
             contentDescription =
                 if (playPauseVisualState) stringResource(R.string.pause) else stringResource(R.string.play),
             onClick = {
@@ -280,7 +280,7 @@ fun MediaPlaybackControls(
 
         ElasticControlButton(
             weight = nextWeight,
-            icon = PixelGlyph.NEXT,
+            icon = PixelPlayerGlyph.NEXT,
             contentDescription = stringResource(R.string.next),
             onClick = {
                 lastClicked = PlaybackButtonType.NEXT
@@ -305,7 +305,7 @@ fun MediaPlaybackControls(
 @Composable
 private fun RowScope.ElasticControlButton(
     weight: Float,
-    icon: PixelGlyph,
+    icon: PixelPlayerGlyph,
     contentDescription: String?,
     onClick: () -> Unit,
     onPressedChange: (Boolean) -> Unit,

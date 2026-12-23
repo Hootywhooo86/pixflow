@@ -15,11 +15,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlin.math.floor
 
-/** Blocks along each side of a [PixelGlyph]. */
+/** Blocks along each side of a [PixelPlayerGlyph]. */
 internal const val PIXEL_GLYPH_GRID = 12
 
 /** The transport marks, drawn by hand on a 12 by 12 grid. */
-internal enum class PixelGlyph(
+internal enum class PixelPlayerGlyph(
     vararg val rows: String,
 ) {
     PLAY(
@@ -128,7 +128,7 @@ internal enum class PixelGlyph(
  */
 @Composable
 internal fun PixelPlayerIcon(
-    glyph: PixelGlyph,
+    glyph: PixelPlayerGlyph,
     contentDescription: String?,
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,

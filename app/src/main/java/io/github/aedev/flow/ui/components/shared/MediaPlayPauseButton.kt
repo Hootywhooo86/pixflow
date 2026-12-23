@@ -16,7 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.pixel.FilledIconButton
-import io.github.aedev.flow.ui.pixel.PixelGlyph
+import io.github.aedev.flow.ui.pixel.PixelPlayerGlyph
 import io.github.aedev.flow.ui.pixel.PixelKeyContent
 import io.github.aedev.flow.ui.pixel.PixelPlayRed
 import io.github.aedev.flow.ui.pixel.PixelPlayRedEdge
@@ -67,7 +67,7 @@ fun MediaPlayPauseButton(
             )
         } else {
             PixelPlayerIcon(
-                glyph = if (isPlaying) PixelGlyph.PAUSE else PixelGlyph.PLAY,
+                glyph = if (isPlaying) PixelPlayerGlyph.PAUSE else PixelPlayerGlyph.PLAY,
                 contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
                 modifier = Modifier.size(36.dp),
             )

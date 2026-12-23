@@ -31,7 +31,7 @@ import io.github.aedev.flow.ui.components.shared.pressScale
 import io.github.aedev.flow.ui.pixel.CircleShape
 import io.github.aedev.flow.ui.pixel.FilledIconButton
 import io.github.aedev.flow.ui.pixel.IconButton
-import io.github.aedev.flow.ui.pixel.PixelGlyph
+import io.github.aedev.flow.ui.pixel.PixelPlayerGlyph
 import io.github.aedev.flow.ui.pixel.PixelIconButtonShapes
 import io.github.aedev.flow.ui.pixel.PixelKeyContent
 import io.github.aedev.flow.ui.pixel.PixelKeyNavy
@@ -109,7 +109,7 @@ internal fun PlayerTransportControls(
                 SkipButton(
                     onClick = actions.onPrevious,
                     enabled = hasPrevious,
-                    icon = PixelGlyph.PREVIOUS,
+                    icon = PixelPlayerGlyph.PREVIOUS,
                     contentDescription = stringResource(R.string.previous_video),
                 )
             }
@@ -118,7 +118,7 @@ internal fun PlayerTransportControls(
                 SkipButton(
                     onClick = { actions.onStepFrame(false) },
                     enabled = true,
-                    icon = PixelGlyph.STEP_BACK,
+                    icon = PixelPlayerGlyph.STEP_BACK,
                     contentDescription = stringResource(R.string.previous_frame),
                 )
             }
@@ -165,9 +165,9 @@ internal fun PlayerTransportControls(
                         PixelPlayerIcon(
                             glyph =
                                 when (icon) {
-                                    TransportIcon.Replay -> PixelGlyph.REPLAY
-                                    TransportIcon.Pause -> PixelGlyph.PAUSE
-                                    else -> PixelGlyph.PLAY
+                                    TransportIcon.Replay -> PixelPlayerGlyph.REPLAY
+                                    TransportIcon.Pause -> PixelPlayerGlyph.PAUSE
+                                    else -> PixelPlayerGlyph.PLAY
                                 },
                             contentDescription =
                                 when (icon) {
@@ -185,7 +185,7 @@ internal fun PlayerTransportControls(
                 SkipButton(
                     onClick = { actions.onStepFrame(true) },
                     enabled = true,
-                    icon = PixelGlyph.STEP_FORWARD,
+                    icon = PixelPlayerGlyph.STEP_FORWARD,
                     contentDescription = stringResource(R.string.next_frame),
                 )
             }
@@ -194,7 +194,7 @@ internal fun PlayerTransportControls(
                 SkipButton(
                     onClick = actions.onNext,
                     enabled = hasNext,
-                    icon = PixelGlyph.NEXT,
+                    icon = PixelPlayerGlyph.NEXT,
                     contentDescription = stringResource(R.string.next_video),
                 )
             }
@@ -206,7 +206,7 @@ internal fun PlayerTransportControls(
 private fun SkipButton(
     onClick: () -> Unit,
     enabled: Boolean,
-    icon: PixelGlyph,
+    icon: PixelPlayerGlyph,
     contentDescription: String,
 ) {
     val interactionSource = remember { MutableInteractionSource() }

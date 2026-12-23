@@ -67,7 +67,7 @@ class PixelPlayerTest {
 
     @Test
     fun `every glyph fills its grid`() {
-        PixelGlyph.entries.forEach { glyph ->
+        PixelPlayerGlyph.entries.forEach { glyph ->
             assertThat(glyph.rows).hasLength(PIXEL_GLYPH_GRID)
             glyph.rows.forEach { assertThat(it).hasLength(PIXEL_GLYPH_GRID) }
         }

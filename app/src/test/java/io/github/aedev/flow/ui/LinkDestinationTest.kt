@@ -67,10 +67,9 @@ class LinkDestinationTest {
     }
 
     @Test
-    fun `a mix on its own and a search have no page`() {
+    fun `a mix on its own has no page`() {
         assertNull(destinationOf("https://www.youtube.com/playlist?list=RDdQw4w9WgXcQ"))
         assertNull(destinationOf("https://www.youtube.com/watch?list=RDMMabc"))
-        assertNull(destinationOf("https://www.youtube.com/results?search_query=cats"))
     }
 
     @Test

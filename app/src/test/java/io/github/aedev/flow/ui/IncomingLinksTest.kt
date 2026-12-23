@@ -50,7 +50,7 @@ class IncomingLinksTest {
     fun `a link with no page is reported and opens nothing`() {
         val links = IncomingLinks()
 
-        assertThat(links.openLink("https://www.youtube.com/results?search_query=x", isShared = true, isRestoring = false)).isFalse()
+        assertThat(links.openLink("https://www.youtube.com/playlist?list=RDMMabc", isShared = true, isRestoring = false)).isFalse()
         assertThat(links.videoId.value).isNull()
     }
 

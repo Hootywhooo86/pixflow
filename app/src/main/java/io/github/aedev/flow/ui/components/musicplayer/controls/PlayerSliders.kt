@@ -30,18 +30,19 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.data.local.SliderStyle
+import io.github.aedev.flow.ui.pixel.PixelSeekThumb
+import io.github.aedev.flow.ui.pixel.PixelSeekTrack
+import io.github.aedev.flow.ui.pixel.drawPixelThumb
+import io.github.aedev.flow.ui.pixel.drawPixelWave
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
-import kotlin.math.sin
 
 // ============================================================================
 // EXPRESSIVE SLIDER (M3 handle thumb + gapped track + stop indicator)
@@ -74,6 +75,9 @@ fun expressiveSliderSpec(style: SliderStyle): ExpressiveSliderSpec =
         }
     }
 
+/** How much shorter the square thumb is than Material's thin bar, so it stays in proportion to its track. */
+private val PixelThumbTrim = 12.dp
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpressivePlayerSlider(
@@ -102,18 +106,14 @@ fun ExpressivePlayerSlider(
         interactionSource = interactionSource,
         thumb = {
             if (thumbHeight > 0.dp) {
-                SliderDefaults.Thumb(
-                    interactionSource = interactionSource,
-                    colors = colors,
-                    thumbSize = DpSize(width = 4.dp, height = thumbHeight),
-                )
+                PixelSeekThumb(size = thumbHeight - PixelThumbTrim, interactionSource = interactionSource)
             }
         },
         track = { sliderState ->
-            SliderDefaults.Track(
-                sliderState = sliderState,
-                colors = colors,
-                thumbTrackGapSize = thumbTrackGap,
+            PixelSeekTrack(
+                fraction = { sliderState.coercedValueAsFraction },
+                activeColor = colors.activeTrackColor,
+                inactiveColor = colors.inactiveTrackColor,
                 modifier = Modifier.height(trackHeight),
             )
         },
@@ -129,16 +129,13 @@ private val WavyStrokeWidth = 5.dp
 private val WaveAmplitude = 3.dp
 private val SquigglyWavelength = 32.dp
 private val SquigglyWaveSpeed = 8.dp
-private val SquigglyThumbSize = DpSize(width = 5.dp, height = 20.dp)
+private val SquigglyThumbSize = 16.dp
 private const val SQUIGGLY_INACTIVE_TRACK_ALPHA = 0.3f
 private const val EXPRESSIVE_INACTIVE_TRACK_ALPHA = 0.24f
 private val ExpressiveThumbSize = 14.dp
 private val ExpressiveThumbPressedSize = 20.dp
 private val ExpressiveThumbGap = 4.dp
 private val StopDotSize = 4.dp
-
-/** Points along the wave per pixel of track; enough for a smooth curve at any density. */
-private const val WAVE_STEP_PX = 2f
 
 /**
  * Where a wave stands: its phase moves only while music plays and nobody drags the thumb, and its
@@ -178,7 +175,7 @@ private fun rememberWaveMotion(
 }
 
 /**
- * A track whose played part is a wave and whose rest is a straight line, both with round caps.
+ * A track whose played part is a wave and whose rest is a straight line, both built from square blocks.
  * Everything that moves is read here, in draw, so a playing wave never recomposes the slider.
  */
 private fun Modifier.wavyTrack(
@@ -194,13 +191,11 @@ private fun Modifier.wavyTrack(
 ): Modifier =
     drawWithCache {
         val strokePx = WavyStrokeWidth.toPx()
-        val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
         val wavelengthPx = wavelength.toPx()
         val amplitudePx = WaveAmplitude.toPx()
         val thumbWidthPx = thumbWidth.toPx()
         val gapPx = gap.toPx()
         val dotRadius = StopDotSize.toPx() / 2f
-        val path = Path()
         onDrawBehind {
             val mid = size.height / 2f
             val width = size.width
@@ -210,25 +205,19 @@ private fun Modifier.wavyTrack(
             val waveEnd = WavyTrackGeometry.waveEnd(width, at, thumbWidthPx, gapPx, strokePx)
             val restStart = WavyTrackGeometry.restStart(width, at, thumbWidthPx, gapPx, strokePx)
             if (restStart < end) {
-                drawLine(inactiveColor, Offset(restStart, mid), Offset(end, mid), strokeWidth = strokePx, cap = StrokeCap.Round)
+                drawLine(inactiveColor, Offset(restStart, mid), Offset(end, mid), strokeWidth = strokePx, cap = StrokeCap.Square)
             }
-            if (stopDot) drawCircle(activeColor, radius = dotRadius, center = Offset(end, mid))
+            if (stopDot) drawRect(activeColor, Offset(end - dotRadius, mid - dotRadius), Size(dotRadius * 2f, dotRadius * 2f))
             if (waveEnd <= start) return@onDrawBehind
             val height = amplitudePx * amplitude() * WavyTrackGeometry.heightFactor(waveEnd - start, wavelengthPx)
             val shift = motion.phase.floatValue * 2f * PI.toFloat()
-            path.rewind()
-            var x = start
-            path.moveTo(x, mid + height * sin(x / wavelengthPx * 2f * PI.toFloat() - shift))
-            while (x < waveEnd) {
-                x = minOf(x + WAVE_STEP_PX, waveEnd)
-                path.lineTo(x, mid + height * sin(x / wavelengthPx * 2f * PI.toFloat() - shift))
-            }
-            drawPath(path, activeColor, style = stroke)
+            val half = strokePx / 2f
+            drawPixelWave(activeColor, start - half, waveEnd + half, mid, strokePx, height, wavelengthPx, shift)
         }
     }
 
 /**
- * The seek bar with the round thumb, shown as "Squiggly": a wave that grows its thumb while dragged.
+ * The seek bar with the growing thumb, shown as "Squiggly": a wave that grows its thumb while dragged.
  * [waveMoving] false holds the wave still without flattening it, for previews.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -265,7 +254,7 @@ fun ExpressiveWavySlider(
             Box(
                 Modifier
                     .size(ExpressiveThumbPressedSize)
-                    .wrapThumb(thumbSize, activeColor),
+                    .wrapThumb(thumbSize, activeColor, MaterialTheme.colorScheme.surface),
             )
         },
         track = { state ->
@@ -290,18 +279,19 @@ fun ExpressiveWavySlider(
     )
 }
 
-/** A round thumb [diameter] across, centred in its fixed slot so growing it never moves the track. */
+/** A square thumb [diameter] across, centred in its fixed slot so growing it never moves the track. */
 private fun Modifier.wrapThumb(
     diameter: Dp,
     color: Color,
+    fill: Color,
 ): Modifier =
     drawWithCache {
         onDrawBehind {
-            drawCircle(color, radius = diameter.toPx().coerceAtLeast(0f) / 2f)
+            drawPixelThumb(center, diameter.toPx().coerceAtLeast(0f), fill, color, highlighted = false)
         }
     }
 
-/** The seek bar with the bar thumb, shown as "Wavy": a slower, tighter wave. [waveMoving] as above. */
+/** The seek bar with the still thumb, shown as "Wavy": a slower, tighter wave. [waveMoving] as above. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SquigglySlider(
@@ -330,11 +320,7 @@ fun SquigglySlider(
         onValueChangeFinished = onValueChangeFinished,
         interactionSource = interactionSource,
         thumb = {
-            SliderDefaults.Thumb(
-                interactionSource = interactionSource,
-                colors = colors,
-                thumbSize = SquigglyThumbSize,
-            )
+            PixelSeekThumb(size = SquigglyThumbSize, interactionSource = interactionSource)
         },
         track = { state ->
             Box(
@@ -346,7 +332,7 @@ fun SquigglySlider(
                         motion = motion,
                         amplitude = amplitude,
                         wavelength = SquigglyWavelength,
-                        thumbWidth = SquigglyThumbSize.width,
+                        thumbWidth = SquigglyThumbSize,
                         gap = 0.dp,
                         activeColor = colors.activeTrackColor,
                         inactiveColor = colors.inactiveTrackColor,

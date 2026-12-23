@@ -11,14 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -29,18 +21,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
-import io.github.aedev.flow.ui.components.shared.FlowLoadingIndicator
+import io.github.aedev.flow.ui.components.shared.FlowSpinner
 import io.github.aedev.flow.ui.components.shared.pressScale
 import io.github.aedev.flow.ui.pixel.CircleShape
-import io.github.aedev.flow.ui.pixel.Icon
-import io.github.aedev.flow.ui.theme.PlayerScrimAffordance
+import io.github.aedev.flow.ui.pixel.PixelGlyph
+import io.github.aedev.flow.ui.pixel.PixelIconButtonShapes
+import io.github.aedev.flow.ui.pixel.PixelKeyContent
+import io.github.aedev.flow.ui.pixel.PixelKeyNavy
+import io.github.aedev.flow.ui.pixel.PixelKeyNavyEdge
+import io.github.aedev.flow.ui.pixel.PixelPlayRed
+import io.github.aedev.flow.ui.pixel.PixelPlayRedEdge
+import io.github.aedev.flow.ui.pixel.PixelPlayerIcon
+import io.github.aedev.flow.ui.pixel.pixelKeyFace
 import io.github.aedev.flow.ui.theme.PlayerScrimContent
 import io.github.aedev.flow.ui.theme.PlayerScrimContentDisabled
 
@@ -110,7 +109,7 @@ internal fun PlayerTransportControls(
                 SkipButton(
                     onClick = actions.onPrevious,
                     enabled = hasPrevious,
-                    icon = Icons.Rounded.SkipPrevious,
+                    icon = PixelGlyph.PREVIOUS,
                     contentDescription = stringResource(R.string.previous_video),
                 )
             }
@@ -119,7 +118,7 @@ internal fun PlayerTransportControls(
                 SkipButton(
                     onClick = { actions.onStepFrame(false) },
                     enabled = true,
-                    icon = Icons.Rounded.KeyboardArrowLeft,
+                    icon = PixelGlyph.STEP_BACK,
                     contentDescription = stringResource(R.string.previous_frame),
                 )
             }
@@ -132,17 +131,18 @@ internal fun PlayerTransportControls(
                     )
                     actions.onPlayPause()
                 },
-                shapes = IconButtonDefaults.shapes(),
+                shapes = PixelIconButtonShapes,
                 colors =
                     IconButtonDefaults.filledIconButtonColors(
-                        containerColor = PlayerScrimAffordance,
-                        contentColor = PlayerScrimContent,
+                        containerColor = Color.Transparent,
+                        contentColor = PixelKeyContent,
                     ),
                 interactionSource = playPauseInteractionSource,
                 modifier =
                     playPauseModifier
                         .size(PlayPauseButtonSize)
-                        .pressScale(playPauseInteractionSource, pressedScale = 0.88f),
+                        .pressScale(playPauseInteractionSource, pressedScale = 0.88f)
+                        .pixelKeyFace(PixelPlayRed, PixelPlayRedEdge),
             ) {
                 val transportIcon =
                     when {
@@ -160,14 +160,14 @@ internal fun PlayerTransportControls(
                     label = "transportIcon",
                 ) { icon ->
                     if (icon == TransportIcon.Buffering) {
-                        FlowLoadingIndicator(modifier = Modifier.size(BufferingIndicatorSlot))
+                        FlowSpinner(modifier = Modifier.size(BufferingIndicatorSlot), color = PixelKeyContent)
                     } else {
-                        Icon(
-                            imageVector =
+                        PixelPlayerIcon(
+                            glyph =
                                 when (icon) {
-                                    TransportIcon.Replay -> Icons.Rounded.Replay
-                                    TransportIcon.Pause -> Icons.Rounded.Pause
-                                    else -> Icons.Rounded.PlayArrow
+                                    TransportIcon.Replay -> PixelGlyph.REPLAY
+                                    TransportIcon.Pause -> PixelGlyph.PAUSE
+                                    else -> PixelGlyph.PLAY
                                 },
                             contentDescription =
                                 when (icon) {
@@ -185,7 +185,7 @@ internal fun PlayerTransportControls(
                 SkipButton(
                     onClick = { actions.onStepFrame(true) },
                     enabled = true,
-                    icon = Icons.Rounded.KeyboardArrowRight,
+                    icon = PixelGlyph.STEP_FORWARD,
                     contentDescription = stringResource(R.string.next_frame),
                 )
             }
@@ -194,7 +194,7 @@ internal fun PlayerTransportControls(
                 SkipButton(
                     onClick = actions.onNext,
                     enabled = hasNext,
-                    icon = Icons.Rounded.SkipNext,
+                    icon = PixelGlyph.NEXT,
                     contentDescription = stringResource(R.string.next_video),
                 )
             }
@@ -206,7 +206,7 @@ internal fun PlayerTransportControls(
 private fun SkipButton(
     onClick: () -> Unit,
     enabled: Boolean,
-    icon: ImageVector,
+    icon: PixelGlyph,
     contentDescription: String,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -217,15 +217,16 @@ private fun SkipButton(
             onClick()
         },
         enabled = enabled,
-        shapes = IconButtonDefaults.shapes(),
+        shapes = PixelIconButtonShapes,
         modifier =
             Modifier
                 .size(SkipButtonSize)
-                .pressScale(interactionSource, pressedScale = 0.82f),
+                .pressScale(interactionSource, pressedScale = 0.82f)
+                .pixelKeyFace(PixelKeyNavy, PixelKeyNavyEdge),
         interactionSource = interactionSource,
     ) {
-        Icon(
-            imageVector = icon,
+        PixelPlayerIcon(
+            glyph = icon,
             contentDescription = contentDescription,
             tint = if (enabled) PlayerScrimContent else PlayerScrimContentDisabled,
             modifier = Modifier.size(SkipIconSize),

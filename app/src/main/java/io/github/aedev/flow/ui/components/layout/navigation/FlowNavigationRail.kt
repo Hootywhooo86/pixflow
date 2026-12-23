@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
@@ -18,7 +19,6 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailDefaults
-import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.WideNavigationRailState
 import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.rememberTooltipState
@@ -40,6 +40,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.pixel.Icon
+import io.github.aedev.flow.ui.pixel.WideNavigationRailItem
+import io.github.aedev.flow.ui.pixel.pixelEndLine
 import io.github.aedev.flow.ui.utils.LocalWindowSizeClass
 import io.github.aedev.flow.ui.utils.isLargeWidth
 import kotlinx.coroutines.launch
@@ -100,7 +102,7 @@ internal fun FlowNavigationRail(
         val measureItem = Modifier.onSizeChanged { itemHeightPx = it.height }
 
         WideNavigationRail(
-            modifier = Modifier.fillMaxHeight(),
+            modifier = Modifier.fillMaxHeight().pixelEndLine(MaterialTheme.colorScheme.outline),
             state = state,
             header =
                 if (expandable) {

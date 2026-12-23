@@ -8,12 +8,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import io.github.aedev.flow.data.model.SponsorBlockSegment
+import io.github.aedev.flow.ui.pixel.drawPixelThumb
 import org.schabi.newpipe.extractor.stream.StreamSegment
 import kotlin.math.abs
 
@@ -119,22 +119,7 @@ internal fun EdgeAlignedSeekbar(
                 } else {
                     width * displayValue
                 }
-            drawCircle(
-                color = accentColor.copy(alpha = 0.24f),
-                radius = thumbRadius + 8.dp.toPx(),
-                center = Offset(thumbX, trackCenterY),
-            )
-            drawCircle(
-                color = thumbFillColor,
-                radius = thumbRadius,
-                center = Offset(thumbX, trackCenterY),
-            )
-            drawCircle(
-                color = accentColor,
-                radius = thumbRadius,
-                center = Offset(thumbX, trackCenterY),
-                style = Stroke(width = 3.dp.toPx()),
-            )
+            drawPixelThumb(Offset(thumbX, trackCenterY), thumbRadius * 2f, thumbFillColor, accentColor, highlighted = true)
         }
     }
 }

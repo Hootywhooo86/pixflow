@@ -3,6 +3,7 @@ package io.github.aedev.flow.ui.components.shared
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Density
 import com.google.common.truth.Truth.assertThat
+import io.github.aedev.flow.ui.pixel.PixelUnit
 import org.junit.Test
 
 class SplitSideShapeTest {
@@ -10,32 +11,15 @@ class SplitSideShapeTest {
     private val size = Size(120f, 68f)
 
     @Test
-    fun `previous is fully round on its start side and nearly flat towards play pause`() {
-        val shape = splitSideShape(leading = true, pressedFraction = 0f)
-
-        assertThat(shape.topStart.toPx(size, density)).isAtLeast(34f)
-        assertThat(shape.bottomStart.toPx(size, density)).isAtLeast(34f)
-        assertThat(shape.topEnd.toPx(size, density)).isEqualTo(8f)
-        assertThat(shape.bottomEnd.toPx(size, density)).isEqualTo(8f)
-    }
-
-    @Test
-    fun `next mirrors previous`() {
-        val shape = splitSideShape(leading = false, pressedFraction = 0f)
-
-        assertThat(shape.topStart.toPx(size, density)).isEqualTo(8f)
-        assertThat(shape.bottomStart.toPx(size, density)).isEqualTo(8f)
-        assertThat(shape.topEnd.toPx(size, density)).isAtLeast(34f)
-        assertThat(shape.bottomEnd.toPx(size, density)).isAtLeast(34f)
-    }
-
-    @Test
-    fun `a press rounds the inner corner out`() {
-        val pressed = splitSideShape(leading = true, pressedFraction = 1f)
-        val halfway = splitSideShape(leading = true, pressedFraction = 0.5f)
-
-        assertThat(pressed.topEnd.toPx(size, density)).isEqualTo(20f)
-        assertThat(halfway.topEnd.toPx(size, density)).isEqualTo(14f)
+    fun `every corner of either side is one pixel notch, pressed or not`() {
+        listOf(true, false).forEach { leading ->
+            listOf(0f, 0.5f, 1f).forEach { pressed ->
+                val shape = splitSideShape(leading = leading, pressedFraction = pressed)
+                listOf(shape.topStart, shape.topEnd, shape.bottomEnd, shape.bottomStart).forEach {
+                    assertThat(it.toPx(size, density)).isEqualTo(PixelUnit.value)
+                }
+            }
+        }
     }
 
     @Test

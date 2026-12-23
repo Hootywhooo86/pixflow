@@ -2,17 +2,17 @@ package io.github.aedev.flow.ui.components.shared
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.ui.components.shared.card.rememberWatchProgress
+import io.github.aedev.flow.ui.pixel.PixelProgressBar
 import io.github.aedev.flow.ui.theme.artworkScrim
 
 private const val PROGRESS_TRACK_ALPHA = 0.4f
-private val ProgressBarHeight = 3.dp
+private val ProgressBarHeight = 6.dp
 
 @Composable
 fun ThumbnailWatchProgress(
@@ -29,7 +29,7 @@ fun WatchProgressBar(
     modifier: Modifier = Modifier,
     height: Dp = ProgressBarHeight,
 ) {
-    LinearProgressIndicator(
+    PixelProgressBar(
         progress = { progress },
         modifier =
             modifier

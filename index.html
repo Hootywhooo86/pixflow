@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pixflow — Video, but chunkier.</title>
-<meta name="description" content="Pixflow is the 128bit family's pixel-style YouTube player: chunky pixel play button, playlists as levels, watch streaks and finished videos paying XP into 128bitlife. Coming soon.">
+<meta name="description" content="Pixflow is the 128bit family's pixel-style YouTube player: chunky pixel play button, playlists as levels, no ads, background play and downloads. Free and open source for Android, based on Flow.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
@@ -28,7 +28,13 @@
   nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0}
   .logo{display:flex;align-items:center;gap:12px;font-family:'Press Start 2P',monospace;font-size:15px}
   .logo-mark{width:34px;height:34px;background:var(--red);display:grid;place-items:center;font-size:15px;color:#fff;box-shadow:0 4px 0 #991b1b, 4px 0 0 #991b1b, -4px 0 0 #991b1b, 0 -4px 0 #991b1b;image-rendering:pixelated}
-  .badge{font-family:'Press Start 2P',monospace;font-size:9px;color:var(--bg);background:var(--yellow);padding:8px 10px;letter-spacing:1px;box-shadow:0 4px 0 #a16207}
+  .badge{font-family:'Press Start 2P',monospace;font-size:9px;color:var(--bg);background:var(--yellow);padding:8px 10px;letter-spacing:1px;box-shadow:0 4px 0 #a16207;text-decoration:none}
+  .download{display:inline-block;font-family:'Press Start 2P',monospace;font-size:13px;line-height:1.5;color:var(--bg);background:var(--orange);padding:18px 24px;margin:8px 0 14px;text-decoration:none;box-shadow:0 6px 0 var(--orange-deep), 6px 0 0 var(--orange-deep), -6px 0 0 var(--orange-deep), 0 -6px 0 var(--orange-deep)}
+  .download:hover{background:var(--yellow)}
+  .download:focus-visible,.badge:focus-visible{outline:3px solid var(--ink);outline-offset:8px}
+  .dlnote{color:var(--muted);font-size:13px;margin-bottom:30px}
+  .soon{display:table;font-family:'Press Start 2P',monospace;font-size:8px;color:var(--bg);background:var(--yellow);padding:5px 6px;margin-top:10px}
+  footer a{color:var(--purple)}
   header{text-align:center;padding:52px 0 30px}
   .eyebrow{font-family:'Press Start 2P',monospace;font-size:10px;color:var(--purple);letter-spacing:2px;margin-bottom:26px}
   h1{font-family:'Press Start 2P',monospace;font-size:clamp(22px,5.5vw,44px);line-height:1.35;margin-bottom:24px;text-shadow:0 4px 0 #1a1a33, 4px 0 0 #1a1a33}
@@ -91,13 +97,15 @@
 <div class="wrap">
   <nav>
     <div class="logo"><span class="logo-mark">▶</span> PIXFLOW</div>
-    <div class="badge">COMING SOON</div>
+    <a class="badge" href="https://github.com/Hootywhooo86/pixflow/releases/latest">DOWNLOAD</a>
   </nav>
 
   <header>
     <p class="eyebrow">THE 128BIT FAMILY PRESENTS</p>
     <h1>VIDEO,<br>BUT <span class="p">CHUNK</span><span class="o">IER.</span></h1>
-    <p class="sub">Pixflow is a YouTube player re-skinned in pixel style. Chunky play button, pixel progress bar, playlists as levels — and every finished video pays XP into 128bitlife.</p>
+    <p class="sub">Pixflow is a YouTube and YouTube Music player for Android in pixel style. Chunky play button, square corners, no ads, no account needed.</p>
+    <a class="download" href="https://github.com/Hootywhooo86/pixflow/releases/latest">⬇ DOWNLOAD THE APK</a>
+    <p class="dlnote">Android 8 or newer. Open this page on your phone, tap the .apk, then Install.</p>
     <p class="try">▼ TRY THE MOCK PLAYER — IT ACTUALLY PLAYS ▼</p>
   </header>
 
@@ -122,7 +130,7 @@
       </div>
     </div>
     <div class="quest">
-      <b>QUEST: FINISH THE QUEUE</b> — <span id="questText">0 / 4 tapes finished</span> · reward +25 XP into 128bitlife
+      <b>QUEST: FINISH THE QUEUE</b> — <span id="questText">0 / 4 tapes finished</span> · reward +25 XP (demo: quests are planned, not in the app yet)
       <div class="bar"><i id="questBar"></i></div>
     </div>
     <div class="queue">
@@ -134,35 +142,44 @@
   <section class="features">
     <div class="feat">
       <h3>▶ PIXEL PLAYER</h3>
-      <p>The whole YouTube experience in chunky pixels: cartridge framing, arcade controls, a progress bar you can count the squares on. Same videos, way more soul.</p>
+      <p>YouTube and YouTube Music in chunky pixels: square corners, hard edges and a pixel font, on every screen. Same videos, way more soul.</p>
     </div>
     <div class="feat">
-      <h3>🗂 PLAYLISTS = LEVELS</h3>
-      <p>Your queue is a level map. Playlists are tapes on a shelf, subscriptions are party members, and clearing a playlist is beating the level.</p>
+      <h3>🎧 KEEPS PLAYING</h3>
+      <p>Screen off, picture-in-picture, or downloaded for later. SponsorBlock can skip sponsor segments, and there are no ads.</p>
     </div>
     <div class="feat">
-      <h3>🔥 WATCH STREAKS</h3>
-      <p>Daily watch streaks, finished-video badges, and a "one more video" counter that knows exactly what it did. Streaks pay XP into 128bitlife.</p>
+      <h3>🔒 STAYS ON YOUR PHONE</h3>
+      <p>No Google account needed. Recommendations are worked out on the phone, and so are your history, playlists and subscriptions.</p>
     </div>
     <div class="feat">
-      <h3>⭐ XP FOR WATCHING</h3>
-      <p>Finished videos, completed playlists, and streak milestones emit events into the shared 128bit feed — watching becomes one more quest source in the family game.</p>
+      <h3>🗂 PLAYLISTS = LEVELS <span class="soon">PLANNED</span></h3>
+      <p>Your queue becomes a level map, playlists become tapes on a shelf, and clearing a playlist beats the level.</p>
+    </div>
+    <div class="feat">
+      <h3>🔥 WATCH STREAKS <span class="soon">PLANNED</span></h3>
+      <p>Daily watch streaks and finished-video badges that will pay XP into 128bitlife.</p>
+    </div>
+    <div class="feat">
+      <h3>⭐ XP FOR WATCHING <span class="soon">PLANNED</span></h3>
+      <p>Finished videos, cleared playlists and streak milestones will go to the shared 128bit feed, so watching becomes one more quest source in the family game.</p>
     </div>
   </section>
 
   <section class="waitlist">
-    <h2>JOIN THE WAITLIST</h2>
+    <h2>GET QUEST NEWS</h2>
     <!-- WAITLIST: create a free form at formspree.io and replace YOUR_FORM_ID below, then it just works. -->
     <form id="waitlistForm" action="https://formspree.io/f/YOUR_FORM_ID" method="POST">
       <input type="email" name="email" placeholder="you@example.com" required>
       <button type="submit">PRESS START</button>
     </form>
-    <p class="note" id="waitlistNote">Be first to know when Pixflow launches. Sample tapes only — your real queue stays yours.</p>
+    <p class="note" id="waitlistNote">The app is out. Email news about XP and quests opens later.</p>
   </section>
 
   <footer>
-    Pixflow is part of the 128bit family — one account, one shared event feed, gamified everything.<br>
-    Not affiliated with YouTube or Google. Built one pixel at a time. 🕹️
+    Pixflow is part of the 128bit family.<br>
+    Based on <a href="https://github.com/Flow-Tube/Flow">Flow</a> by A-EDev and contributors. Free software under the <a href="https://github.com/Hootywhooo86/pixflow/blob/main/License">GPL-3.0</a>; <a href="https://github.com/Hootywhooo86/pixflow">source code</a>.<br>
+    Not affiliated with YouTube, Google or Flow. Built one pixel at a time. 🕹️
   </footer>
 </div>
 <div class="toast" id="toast"></div>
@@ -290,11 +307,11 @@
 
   $('waitlistForm').addEventListener('submit', e=>{
     // If the Formspree ID hasn't been set yet, don't POST into the void —
-    // confirm locally instead.
+    // say so instead.
     if (e.target.action.indexOf('YOUR_FORM_ID') !== -1){
       e.preventDefault();
-      $('waitlistNote').textContent = 'You are on the list. +10 XP for joining early.';
-      toast('+10 XP — WAITLIST JOINED');
+      $('waitlistNote').textContent = 'The mailing list is not connected yet, so your email was not saved. New versions are always on the download page.';
+      toast('LIST NOT OPEN YET');
       e.target.reset();
     }
   });

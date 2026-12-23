@@ -1,5 +1,5 @@
-Flow (github.com/Flow-Tube/Flow)
-Pixflow is a modified version of Flow. Copyright (C) 2025-2026 A-EDev and contributors.
+Flow Android Client (https://github.com/Flow-Tube/Flow)
+Pixflow is a modified version of Flow, including its recommendation engine, FlowNeuroEngine. Copyright (C) 2025-2026 A-EDev and contributors.
 Licensed under the GNU General Public License, version 3. Pixflow's source, with its
 changes, is at https://github.com/Hootywhooo86/pixflow under the same license.
 

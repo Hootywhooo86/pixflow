@@ -121,9 +121,12 @@ echo "$name $flow" > "$state"
 git merge --no-ff --no-commit "$flow" > /dev/null || [ -f "$(git rev-parse --git-path MERGE_HEAD)" ] || die "git merge failed"
 say "$(git diff --name-only --diff-filter=U | wc -l) file(s) conflicted before automatic fixes"
 
-# Ours, whole: Flow's workflows must never run here, and the README is Pixflow's.
-git rm -rqf -- .github README.md
-git checkout -q HEAD -- .github README.md
+# Ours, whole: Flow's workflows must never run here, and these documents are Pixflow's.
+ours=(.github README.md CONTRIBUTING.md CODE_OF_CONDUCT.md privacy.md app/src/main/assets/changelog)
+git rm -rqf --ignore-unmatch -- "${ours[@]}"
+git checkout -q HEAD -- "${ours[@]}"
+# Flow's store page, screenshots and release notes: new files there would otherwise come back.
+git rm -rqf --ignore-unmatch -- Assets fastlane release-notes.md
 # Files Pixflow deleted stay deleted.
 git status --porcelain=v1 -z | while IFS= read -r -d '' row; do
   if [ "${row:0:2}" = DU ]; then git rm -q -- "${row:3}"; echo "stays deleted: ${row:3}"; fi

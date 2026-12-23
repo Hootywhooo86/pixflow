@@ -4,13 +4,6 @@
     <string name="theme_name_pixflow">Pixflow</string>
     <string name="theme_desc_pixflow">Night-sky navy with arcade orange and purple.</string>
     <string name="font_pixel">Pixel (Pixelify Sans)</string>
-    <string name="pixflow_section_flow">Based on Flow</string>
-    <string name="pixflow_credit_title">Based on Flow by A-EDev and contributors</string>
-    <!-- %1$s: the Flow version this build is made from, such as 3.0.5 -->
-    <string name="pixflow_credit_version">Flow %1$s, GPL-3.0. Pixflow is a separate, unofficial version. Please don\'t report its problems to Flow.</string>
-    <string name="pixflow_credit_summary">GPL-3.0. Pixflow is a separate, unofficial version. Please don\'t report its problems to Flow.</string>
-    <string name="pixflow_flow_license">Flow\'s license</string>
-    <string name="pixflow_donations_note">Donations here go to the original developers of Flow, not to Pixflow.</string>
     <string name="pixel_boot_title" translatable="false">PIXFLOW</string>
     <string name="pixel_video_complete">VIDEO COMPLETE!</string>
     <string name="pixel_fun_title">Fun</string>
@@ -60,7 +53,7 @@
     <string name="family_together">Across your devices</string>
     <string name="family_sync">Sync Pixflow</string>
     <string name="family_sync_body">Channels, playlists, likes, settings, and where you left off</string>
-    <string name="family_sync_note">Your watch history syncs too, so videos can pick up where you stopped. Nothing is saved while Deep Flow is on or history is paused.</string>
+    <string name="family_sync_note">Your watch history syncs too, so videos can pick up where you stopped. Nothing is saved while Deep Focus is on or history is paused.</string>
     <string name="family_sync_now">Sync now</string>
     <string name="family_synced">Synced %1$s</string>
     <string name="family_not_synced">Not synced yet</string>
@@ -71,7 +64,7 @@
     <string name="quest_score">Score</string>
     <string name="quest_level">LEVEL %1$d</string>
     <string name="quest_xp">%1$d of %2$d XP to level %3$d</string>
-    <string name="quest_note">A day counts when you finish a video or watch for 10 minutes. Nothing is counted while Deep Flow is on or history is paused.</string>
+    <string name="quest_note">A day counts when you finish a video or watch for 10 minutes. Nothing is counted while Deep Focus is on or history is paused.</string>
     <string name="quest_streak_risk">Watch something today to keep it going</string>
     <string name="quest_streak_start">Finish a video to start a streak</string>
     <string name="quest_levels">Playlists</string>

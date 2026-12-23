@@ -97,8 +97,7 @@ internal fun ChangelogSheet(onDismiss: () -> Unit) {
     val releases by produceState<List<ChangelogRelease>?>(null) {
         value = withContext(Dispatchers.IO) { loadChangelogs(context) }
     }
-    // The bundled notes are Flow's, so the installed one is the Flow release this build is made from.
-    val installed = remember { versionOf(BuildConfig.FLOW_BASE_VERSION) }
+    val installed = remember { versionOf(BuildConfig.VERSION_NAME) }
     var expanded by rememberSaveable { mutableStateOf<List<String>?>(null) }
 
     ModalBottomSheet(

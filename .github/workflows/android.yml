@@ -225,7 +225,7 @@ jobs:
             fi
             echo "Signing certificate SHA-256: \`$SIGNER\`"
             echo
-            echo "Based on [Flow](https://github.com/Flow-Tube/Flow) by A-EDev and contributors, GPL-3.0. The source is this tag."
+            echo "Free software under the GPL-3.0; the source is this tag. Contains work from [Flow Android Client](https://github.com/Flow-Tube/Flow), © A-EDev and contributors."
           } > notes.md
           gh release create "v${VERSION}-build${GITHUB_RUN_NUMBER}" "${channel[@]}" \
             --target "$GITHUB_SHA" \

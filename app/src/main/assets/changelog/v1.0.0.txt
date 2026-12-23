@@ -1,0 +1,12 @@
+PIXFLOW CHANGE LOG
+VERSION: 1.0.0
+DATE: 2026-12-23
+STATUS: stable
+
+NEW
+- Pixel look on every screen: square corners, a pixel font, orange and purple
+- Pixel player, icons, boot animation and VIDEO COMPLETE
+- Optional tap sounds and buzz
+- A button that floats the video over your other apps
+- YouTube links open in Pixflow
+- Sign in with your 128bit account

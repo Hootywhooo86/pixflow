@@ -7,6 +7,9 @@ Pixflow is Flow plus a thin pixel layer. Keep the layer thin and Flow's updates 
 - New code lives in its own files under `app/src/main/java/io/github/aedev/flow/ui/pixel/`. Edits to Flow's files stay tiny, and nothing of Flow's is moved or renamed.
 - `scripts/pixel/pixelize.py` swaps library imports for the pixel drop-ins listed in `scripts/pixel/imports.txt`, in every screen. Run it after adding a screen or a line to `imports.txt`. The build fails its `--check` otherwise.
 - New texts go in `app/src/main/res/values/pixflow_strings.xml`.
+- The build renames "Flow" in every text by itself. `scripts/pixel/brand_keep.txt` lists the texts that need something else, and a test fails if any screen text still names Flow.
+- Each version needs its own `app/src/main/assets/changelog/v<version>.txt`.
+- Copyright headers, `License` and the credit in `app/src/main/assets/licenses/notices.txt` stay: the GPL requires them.
 
 ## Build locally
 
@@ -23,7 +26,8 @@ A release build is unsigned unless `release.keystore` is in the project root and
 
 `.github/workflows/sync-flow.yml` runs `scripts/pixel/sync-flow.sh` every day. The script merges the newest stable release and settles by itself:
 
-- `.github/` and `README.md`: always Pixflow's.
+- `.github/`, the README and other documents, and the app's change log: always Pixflow's.
+- Flow's store page, screenshots and release notes: left out.
 - Files Pixflow deleted: stay deleted.
 - Conflicts caused by the import swap: it pixelizes both sides, merges the imports as a set, and merges the rest as usual.
 

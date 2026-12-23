@@ -410,7 +410,7 @@ class KizzyDiscordPresenceTransport(
         heartbeatJob = null
         readySignal?.cancel()
         readySignal = null
-        socket?.close(1000, "Flow Discord presence closed")
+        socket?.close(1000, "Pixflow Discord presence closed")
         socket = null
         sequence = null
         heartbeatTracker.reset()

@@ -52,18 +52,55 @@ class PixflowBrandingTest {
     }
 
     @Test
-    fun `strings that mean Flow keep its name`() {
-        listOf("en", "de", "ja").map(::inLanguage).forEach { localized ->
-            listOf(R.string.support_flow_dev_title, R.string.settings_creator_role, R.string.linked_store_server).forEach {
-                assertThat(localized.getString(it)).doesNotContain("Pixflow")
+    fun `no text in any language names Flow`() {
+        val flow = Regex("""(?<![A-Za-z0-9_])(Flow|FLOW)(?![A-Za-z0-9])|flow-tube|A-EDev""")
+        val strings =
+            R.string::class.java.fields
+                .filter { it.type == Int::class.javaPrimitiveType }
+                .associate { it.name to it.getInt(null) }
+        val left =
+            (BuildConfig.APP_LANGUAGE_TAGS.split(',') + "en").flatMap { tag ->
+                val resources = inLanguage(tag).resources
+                strings.filterValues { flow.containsMatchIn(resources.getText(it)) }.keys.map { "$tag $it" }
             }
-        }
-        assertThat(context.getString(R.string.import_flow_backup_item_title)).isEqualTo("Import Pixflow / Flow Backup")
+
+        assertThat(left).isEmpty()
         assertThat(
             context.getString(R.string.downloads_recover_body),
         ).startsWith("Pixflow saves downloads in Download/Pixflow and Music/Pixflow.")
         assertThat(context.getString(R.string.deep_flow_long_press_hint))
-            .isEqualTo("Long-press the Pixflow logo or name on Home to switch Deep Flow")
+            .isEqualTo("Long-press the Pixflow logo or name on Home to switch Deep Focus")
+    }
+
+    @Test
+    fun `the change log is Pixflow's and covers this version`() {
+        val notes =
+            context.assets
+                .list("changelog")
+                .orEmpty()
+                .toList()
+
+        assertThat(notes).contains("v${BuildConfig.VERSION_NAME.substringBefore('-')}.txt")
+        notes.forEach { name ->
+            assertThat(
+                context.assets
+                    .open("changelog/$name")
+                    .bufferedReader()
+                    .readText(),
+            ).startsWith("PIXFLOW CHANGE LOG")
+        }
+    }
+
+    @Test
+    fun `the notices still credit the original project`() {
+        val notices =
+            context.assets
+                .open("licenses/notices.txt")
+                .bufferedReader()
+                .readText()
+
+        assertThat(notices).contains("Flow Android Client (https://github.com/Flow-Tube/Flow)")
+        assertThat(notices).contains("A-EDev and contributors")
     }
 
     @Test

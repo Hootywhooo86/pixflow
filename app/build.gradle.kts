@@ -79,10 +79,9 @@ android {
         }
 
         // Pixflow's own identity. Flow's id, versionCode and versionName above stay as Flow writes them,
-        // so a merge never conflicts there and the About page always names the Flow release underneath.
+        // so a merge never conflicts there.
         // CI numbers its builds with PIXFLOW_BUILD_NUMBER; the updater compares that number, 0 is a local build.
         val pixflowBuild = providers.environmentVariable("PIXFLOW_BUILD_NUMBER").orNull?.toIntOrNull() ?: 0
-        buildConfigField("String", "FLOW_BASE_VERSION", "\"$versionName\"")
         buildConfigField("int", "PIXFLOW_BUILD", "$pixflowBuild")
         applicationId = "com.hootywhooo.pixflow"
         versionCode = pixflowBuild.coerceAtLeast(1)
@@ -478,7 +477,7 @@ hilt {
 // Flow's strings.xml files are never edited for the name. This task writes, for every language, only the
 // strings that call the app "Flow", saying "Pixflow" instead, and the result is laid over the app's resources
 // with src/pixflow/res (icons and splash, drawn by scripts/pixel/make_icons.py).
-// scripts/pixel/brand_keep.txt lists the strings that really mean Flow, its engine or its servers.
+// scripts/pixel/brand_keep.txt lists the strings that need something else.
 @CacheableTask
 abstract class PixflowBrandStrings : DefaultTask() {
     /** Every values folder's strings.xml, lowest priority first: a build type's string replaces main's. */
@@ -497,12 +496,12 @@ abstract class PixflowBrandStrings : DefaultTask() {
     fun write() {
         val rules =
             keepList.get().asFile.readLines().map(String::trim).filter { it.isNotEmpty() && !it.startsWith("#") }
-                .associate { line -> line.substringAfter(' ').trim() to line.substringBefore(' ') }
+                .associate { line -> line.substringAfter(' ').substringBefore('=').trim() to line }
         val target = output.get().asFile.apply { deleteRecursively() }
         val entry = Regex("""<(string|plurals|string-array)\b[^>]*\bname="([^"]+)"[^>]*>.*?</\1>""", RegexOption.DOT_MATCHES_ALL)
         val comment = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL)
-        // Not the Deep Flow mode.
-        val brand = Regex("""(?<![A-Za-z0-9_])(?<!Deep[ -])Flow(?![A-Za-z0-9_])""")
+        val brand = Regex("""(?<![A-Za-z0-9_])Flow(?![A-Za-z0-9_])""")
+        val deep = Regex("""(?<=Deep[ -])Flow(?![A-Za-z0-9_])""")
         val seen = mutableSetOf<String>()
         strings.files.groupBy { it.parentFile.name }.forEach { (folder, files) ->
             val renamed = linkedMapOf<String, String>()
@@ -516,11 +515,10 @@ abstract class PixflowBrandStrings : DefaultTask() {
                     val open = match.value.substringBefore('>') + ">"
                     val body = match.value.removePrefix(open)
                     val changed =
-                        when (rules[name]) {
-                            "keep" -> body
-                            "both" -> body.replace(brand, "Pixflow / Flow")
-                            "deep" -> if ("Deep Flow" in body) body.replace(brand, "Pixflow") else body
-                            else -> body.replace(brand, "Pixflow").replace(Regex("^FLOW(?=</)"), "PIXFLOW")
+                        when (rules[name]?.substringBefore(' ')) {
+                            "focus" -> body.replace(brand, "Focus")
+                            "say" -> rules.getValue(name).substringAfter('=').trim() + "</string>"
+                            else -> body.replace(deep, "Focus").replace(brand, "Pixflow").replace(Regex("^FLOW(?=</)"), "PIXFLOW")
                         }
                     if (changed != body) renamed[name] = open + changed else renamed.remove(name)
                 }

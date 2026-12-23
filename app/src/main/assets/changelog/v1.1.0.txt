@@ -1,0 +1,14 @@
+PIXFLOW CHANGE LOG
+VERSION: 1.1.0
+DATE: 2026-12-23
+STATUS: stable
+
+NEW
+- Your channels, playlists, likes, settings and watch history follow your 128bit account
+- Finished videos and songs can show on your 128bit Tracker timeline
+- Quest log: streaks, XP, badges, and playlists as levels
+- Pixel home screen widgets
+- 128bitPlay can open trailers and soundtracks here
+
+IMPROVED
+- YouTube search links open a search in Pixflow

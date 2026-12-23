@@ -1,10 +1,19 @@
 # Privacy and Permissions
 
-Flow has no account system, no analytics or telemetry SDK, no crash reporting service, and no
-advertising identifier. Nothing is uploaded to a server operated by the project. Watch history,
-subscriptions, playlists, downloads, and recommendation data are stored in a local Room database
-and in local DataStore preferences on the device. They leave the device only if the user explicitly
-starts a backup export or a device-to-device sync over their own local network.
+Pixflow works without an account. It has no analytics or telemetry SDK, no crash reporting service,
+and no advertising identifier. Watch history, subscriptions, playlists, downloads, and recommendation
+data are stored in a local Room database and in local DataStore preferences on the device. They leave
+the device only if the user signs in to a 128bit account (see below), exports a backup, or links
+devices.
+
+## The optional 128bit account
+
+Signing in sends the email address and password to the 128bit family's server, hosted by Supabase.
+While "Sync Pixflow" is on, the account keeps: channels and their groups, playlists, likes, settings,
+the most recently watched videos (up to 1,000) with where each was left, and the quest log's daily
+totals. While "Show on 128bit Tracker" is on, each finished video or song is also added to the
+account's Tracker timeline, with its title and link. Nothing is recorded while Deep Focus is on or
+history is paused. Both switches, Sign out and Delete account are in Settings > 128bit account.
 
 This document lists every permission that appears in the built APK, why it is declared, when it is
 requested, and whether the app still works without it.
@@ -44,7 +53,7 @@ refusing to start, and none of these are requested at launch.
 
 ### `CAMERA`
 
-Used by one screen: Settings > Device Sync. Flow can copy a library between two of the user's own
+Used by one screen: Settings > Device Sync. Pixflow can copy a library between two of the user's own
 devices over the local network. The session key is passed out of band by showing a QR code on one
 device and scanning it with the other, so the key never travels over the wire. The camera preview
 is bound only while that screen is open, frames are decoded locally by ZXing, and no image is
@@ -73,7 +82,7 @@ Two uses, both local:
 
 1. The local media browser (Library > Local media) plays music files already on the device, so the
    app works as an offline player with no network.
-2. Recovering downloads. Flow can save downloads to a public folder that survives an uninstall. On
+2. Recovering downloads. Pixflow can save downloads to a public folder that survives an uninstall. On
    reinstall, the download library is rebuilt by reading those files back. Audio-only downloads are
    audio files, so recovering them needs `READ_MEDIA_AUDIO` alongside `READ_MEDIA_VIDEO`.
 
@@ -85,7 +94,7 @@ Requested at: `LocalMediaScreen.kt`, `DownloadsScreen.kt`, `DownloadSettingsScre
 ### `SYSTEM_ALERT_WINDOW`
 
 Used for the fallback popup player. Android's native picture-in-picture is the default path and
-needs no permission. On ROMs where PiP is missing, disabled by the vendor, or broken, Flow can draw
+needs no permission. On ROMs where PiP is missing, disabled by the vendor, or broken, Pixflow can draw
 the small floating video window itself with a `TYPE_APPLICATION_OVERLAY` window instead. The
 permission is checked before that path is taken, and if it has not been granted the app stays with
 native PiP or with no popup at all. It is never used to draw over other apps for any other purpose,
@@ -109,7 +118,7 @@ the "download on Wi-Fi only" constraint.
 DLNA casting, where the app runs a small local HTTP proxy and has to tell the TV which address to
 pull the stream from, and Device Sync, which puts the host's LAN address into the QR code. It does
 not scan for or list nearby networks, which on modern Android would require the location permission
-that Flow does not declare.
+that Pixflow does not declare.
 
 `CHANGE_WIFI_MULTICAST_STATE` holds a multicast lock while searching for DLNA and UPnP renderers.
 SSDP discovery is multicast, and Android drops multicast packets without this lock. The lock is
@@ -143,7 +152,7 @@ pre-Android-13 equivalents. The `maxSdkVersion` caps in the manifest mean they a
 newer releases.
 
 `MANAGE_EXTERNAL_STORAGE` is optional and off by default. Downloads go to app-private storage
-unless the user opts into a custom location in Download settings, at which point Flow can write to
+unless the user opts into a custom location in Download settings, at which point Pixflow can write to
 the public `Movies` and `Music` folders so the files survive an uninstall and are visible to other
 apps. The app checks `Environment.isExternalStorageManager()` and sends the user to the system
 settings page rather than assuming the grant. Users who keep the default never see the prompt.
@@ -151,9 +160,9 @@ settings page rather than assuming the grant. Users who keep the default never s
 ### Vibration
 
 `VIBRATE` is used only when Appearance › Style › Ignore system setting is on and the system's touch
-feedback is off. Flow then plays its tap and gesture vibrations itself, as media vibrations, so they
+feedback is off. Pixflow then plays its tap and gesture vibrations itself, as media vibrations, so they
 still follow the phone's main vibration switch, its media vibration level and battery saver. With
-the setting off, Flow's vibrations go through the normal touch feedback path and this permission is
+the setting off, Pixflow's vibrations go through the normal touch feedback path and this permission is
 unused.
 
 Used at: `app/src/main/java/io/github/aedev/flow/ui/components/shared/TouchFeedbackOverride.kt`
@@ -170,17 +179,17 @@ Used at: `app/src/main/java/io/github/aedev/flow/notification/BackgroundWorkPoli
 
 ### Legacy
 
-`DOWNLOAD_WITHOUT_NOTIFICATION` is a leftover. Flow downloads through its own service and does not
+`DOWNLOAD_WITHOUT_NOTIFICATION` is a leftover. Pixflow downloads through its own service and does not
 enqueue anything into Android's system `DownloadManager`, so this permission has no effect. It will
 be removed from the manifest.
 
 ## Permissions added by libraries
 
-These are not declared in Flow's own manifest. They are merged in from dependencies.
+These are not declared in Pixflow's own manifest. They are merged in from dependencies.
 
 `RECEIVE_BOOT_COMPLETED` comes from `androidx.work:work-runtime`. WorkManager uses it to restore
-scheduled jobs after a reboot. Flow's jobs are the subscription check, the upcoming-video reminder,
-the optional auto-backup, and, on the `github` flavor, the update check. Flow registers no boot
+scheduled jobs after a reboot. Pixflow's jobs are the subscription check, the upcoming-video reminder,
+the optional auto-backup, and, on the `github` flavor, the update check. Pixflow registers no boot
 receiver of its own.
 
 `<package>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` comes from `androidx.core`. It is a
@@ -194,7 +203,7 @@ the `github` flavor only, for the in-app updater that offers to install a new re
 
 ## Build flavors
 
-Flow ships two flavors. The permission difference between them is the one above.
+Pixflow ships two flavors. The permission difference between them is the one above.
 
 - `foss`: no in-app updater, no `REQUEST_INSTALL_PACKAGES`. This is the build intended for F-Droid
   style distribution.
@@ -203,8 +212,9 @@ Flow ships two flavors. The permission difference between them is the one above.
 ## Network endpoints
 
 For completeness, these are the hosts the app can contact. All are contacted directly, with no
-project-operated proxy or relay in between.
+proxy or relay in between.
 
+- `wvflpwtaszpstmjpkrhu.supabase.co`: the 128bit account, only after the user chooses to sign in.
 - YouTube and Google: `www.youtube.com`, `m.youtube.com`, `music.youtube.com`, `i.ytimg.com`,
   `img.youtube.com`, `*.googlevideo.com`, `s.youtube.com`, `suggestqueries.google.com`,
   `suggestqueries-clients6.youtube.com`. Content, metadata, thumbnails, search suggestions.
@@ -232,19 +242,20 @@ project-operated proxy or relay in between.
   shows on its public leaderboard.
 - A LibreTranslate or Lingva server the user enters, only when the user sets one and taps Translate.
   It receives the text being translated, the target language and, for LibreTranslate, the API key
-  the user entered. Flow has no translation server of its own; without one, Translate hands the
+  the user entered. Pixflow has no translation server of its own; without one, Translate hands the
   text to the translator app the user picks on the device.
 - `api.github.com` and `github.com`: release check and changelog, `github` flavor only.
 - `discord.com`: rich presence, `github` flavor only, and only after the user links an account.
 - Local network addresses: DLNA renderers on the LAN, and the peer device during Device Sync.
 
-## What Flow does not do
+## What Pixflow does not do
 
-- No account, login, or user identifier of any kind.
+- No account needed. The 128bit account is optional, and nothing is tied to a user without it.
 - No analytics, telemetry, crash reporting, or advertising SDK.
-- No background microphone, camera, or location access. Flow declares no location permission.
+- No background microphone, camera, or location access. Pixflow declares no location permission.
 - No reading or uploading of contacts, call logs, SMS, or the installed app list.
-- No sending of watch history, search history, or recommendation data anywhere. The recommendation
-  engine runs entirely on device.
+- No sending of search history or recommendation data anywhere, and no sending of watch history except
+  to the user's own 128bit account, backups and linked devices. The recommendation engine runs
+  entirely on device.
 - No sharing of the device's media library. `MediaStore` results are read for display and playback
   and are not transmitted.

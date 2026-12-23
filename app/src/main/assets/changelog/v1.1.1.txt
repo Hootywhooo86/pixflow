@@ -1,0 +1,9 @@
+PIXFLOW CHANGE LOG
+VERSION: 1.1.1
+DATE: 2026-12-23
+STATUS: stable
+
+CHANGED
+- Pixflow's own name, links and change log everywhere in the app
+- The Deep mode that pauses history and learning is now called Deep Focus
+- The donation pages are gone

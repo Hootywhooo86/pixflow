@@ -4,8 +4,6 @@ The 128bit family's pixel-style YouTube and YouTube Music app for Android. Squar
 
 **[Download the latest APK](https://github.com/Hootywhooo86/pixflow/releases/latest)** · [Landing page with a playable mock](https://hootywhooo86.github.io/pixflow/)
 
-Pixflow is a pixel version of [Flow](https://github.com/Flow-Tube/Flow) by A-EDev and contributors. The player, the music side, the recommendations and nearly everything under the hood are their work.
-
 ## Install
 
 1. On your phone (Android 8 or newer), open the [latest release](https://github.com/Hootywhooo86/pixflow/releases/latest).
@@ -23,12 +21,17 @@ New builds install over the old one and keep your settings. `checksums.txt` list
 - Recommendations worked out on the phone; history, playlists and subscriptions stay there too
 - Import from YouTube, NewPipe and LibreTube
 
-**Planned, not in the app yet:** playlists as levels, watch streaks, and XP and quests for 128bitlife. The quest bar on the landing page is a mock.
+And the fun part:
+
+- Quest log: streaks, XP, badges, and playlists as levels
+- One 128bit account for your channels, playlists, likes, settings and history
+- Finished videos and songs on your 128bit Tracker timeline
+- Pixel widgets, a boot animation, tap sounds and buzz
 
 ## How it stays up to date
 
 - **Every push** that touches the app builds the APKs and publishes a GitHub Release: the latest release from `main` (only if the unit tests pass), a prerelease from any other branch.
-- **Every day** [Sync Flow](.github/workflows/sync-flow.yml) looks for a new stable Flow release. It merges it, redoes the pixel look on new screens, builds and tests the result, and only then updates `main` and publishes new APKs.
+- **Every day** a [scheduled job](.github/workflows/sync-flow.yml) brings in fixes from the open-source project underneath, redoes the pixel look on new screens, builds and tests the result, and only then updates `main` and publishes new APKs.
 - **If that fails**, `main` stays as it was and an issue labelled `flow-sync` lists the files or the step that needs a person.
 
 [PIXFLOW.md](PIXFLOW.md) explains how to fix such an issue, how the pixel layer works, and how to build locally.
@@ -55,30 +58,14 @@ Then add these under Settings → Secrets and variables → Actions:
 
 Android won't install an app over one signed with a different key. When you switch, export your data in the app, uninstall it, then install the new build.
 
-## Relationship to 128bitlife and the family
+## The 128bit family
 
-Pixflow is planned as the family's video quest source. Finished videos, watch streaks and completed playlists will emit events into the shared 128bit feed (`video.finished` / `playlist.cleared` / `streak.milestone`), so 128bitlife can turn watching into quests and badges — one more quest source in the family game, not a separate silo.
-
-Where the lines sit:
-
-- **Pixflow = video.** YouTube watching, queues, playlists, watch streaks.
-- **128bitmusic = audio.** Listening stats, streaks, playlist quests for music. (Pixflow also plays YouTube Music, because Flow does.)
-- **pixelbrowser = general web browsing.** The chunky browser; Pixflow is the dedicated player inside that world, not a browser.
-
-## Open product questions (Daniel's call)
-
-- **128bit account:** Flow works without any account. Is the 128bit account optional, and where do you sign in?
-- **Queue sync:** does the queue stay on the phone or live in the 128bit account?
-- **Streak rules:** what counts toward a watch day — one finished video, minutes watched, a cleared playlist?
-- **Other platforms:** iOS would be a separate app; Flow is Android only.
-
-## Status
-
-- Android app: first version, on top of Flow and following its stable releases.
-- Landing page + mock: live. The email form still needs a Formspree ID (`YOUR_FORM_ID` in `index.html`); until then it saves nothing and says so.
+- **Pixflow** is video: YouTube, queues, playlists, streaks and quests. It plays YouTube Music too.
+- **128bitPlay** can open a title's trailer and soundtrack here.
+- **128bit Tracker** shows what you finished watching.
 
 ## License and credit
 
-[GPL-3.0](License), the same as Flow. Flow is © A-EDev and contributors; if you like Pixflow, [support them](https://github.com/Flow-Tube/Flow#support--donations). The font is Pixelify Sans, under the [SIL Open Font License](licenses/PixelifySans-OFL.txt).
+Free software under the [GPL-3.0](License). Pixflow is a modified version of [Flow Android Client](https://github.com/Flow-Tube/Flow), © A-EDev and contributors. The font is Pixelify Sans, under the [SIL Open Font License](licenses/PixelifySans-OFL.txt).
 
-Please report Pixflow problems [here](https://github.com/Hootywhooo86/pixflow/issues), not to Flow. Pixflow is not affiliated with YouTube, Google or Flow.
+Please report problems [here](https://github.com/Hootywhooo86/pixflow/issues). Pixflow is not affiliated with YouTube or Google.

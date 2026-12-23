@@ -3,52 +3,53 @@
 package io.github.aedev.flow.ui.components.musicplayer.mini
 
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
 import androidx.graphics.shapes.RoundedPolygon
 import io.github.aedev.flow.data.local.CoverShape
 import io.github.aedev.flow.ui.components.shared.fittedToCircle
+import io.github.aedev.flow.ui.pixel.pixelated
+import androidx.compose.material3.MaterialShapes as RoundShapes
 
-/** The library shape behind each [CoverShape]. */
+/** The library shape behind each [CoverShape]: Material's own, so that every choice stays distinct once pixelated. */
 internal fun CoverShape.materialShape(): RoundedPolygon =
     when (this) {
-        CoverShape.CIRCLE -> MaterialShapes.Circle
-        CoverShape.SQUARE -> MaterialShapes.Square
-        CoverShape.SLANTED -> MaterialShapes.Slanted
-        CoverShape.ARCH -> MaterialShapes.Arch
-        CoverShape.FAN -> MaterialShapes.Fan
-        CoverShape.ARROW -> MaterialShapes.Arrow
-        CoverShape.SEMI_CIRCLE -> MaterialShapes.SemiCircle
-        CoverShape.OVAL -> MaterialShapes.Oval
-        CoverShape.PILL -> MaterialShapes.Pill
-        CoverShape.TRIANGLE -> MaterialShapes.Triangle
-        CoverShape.DIAMOND -> MaterialShapes.Diamond
-        CoverShape.CLAM_SHELL -> MaterialShapes.ClamShell
-        CoverShape.PENTAGON -> MaterialShapes.Pentagon
-        CoverShape.GEM -> MaterialShapes.Gem
-        CoverShape.SUNNY -> MaterialShapes.Sunny
-        CoverShape.VERY_SUNNY -> MaterialShapes.VerySunny
-        CoverShape.COOKIE_4 -> MaterialShapes.Cookie4Sided
-        CoverShape.COOKIE_6 -> MaterialShapes.Cookie6Sided
-        CoverShape.COOKIE_7 -> MaterialShapes.Cookie7Sided
-        CoverShape.COOKIE_9 -> MaterialShapes.Cookie9Sided
-        CoverShape.COOKIE_12 -> MaterialShapes.Cookie12Sided
-        CoverShape.GHOSTISH -> MaterialShapes.Ghostish
-        CoverShape.CLOVER_4 -> MaterialShapes.Clover4Leaf
-        CoverShape.CLOVER_8 -> MaterialShapes.Clover8Leaf
-        CoverShape.BURST -> MaterialShapes.Burst
-        CoverShape.SOFT_BURST -> MaterialShapes.SoftBurst
-        CoverShape.BOOM -> MaterialShapes.Boom
-        CoverShape.SOFT_BOOM -> MaterialShapes.SoftBoom
-        CoverShape.FLOWER -> MaterialShapes.Flower
-        CoverShape.PUFFY -> MaterialShapes.Puffy
-        CoverShape.PUFFY_DIAMOND -> MaterialShapes.PuffyDiamond
-        CoverShape.PIXEL_CIRCLE -> MaterialShapes.PixelCircle
-        CoverShape.PIXEL_TRIANGLE -> MaterialShapes.PixelTriangle
-        CoverShape.BUN -> MaterialShapes.Bun
-        CoverShape.HEART -> MaterialShapes.Heart
+        CoverShape.CIRCLE -> RoundShapes.Circle
+        CoverShape.SQUARE -> RoundShapes.Square
+        CoverShape.SLANTED -> RoundShapes.Slanted
+        CoverShape.ARCH -> RoundShapes.Arch
+        CoverShape.FAN -> RoundShapes.Fan
+        CoverShape.ARROW -> RoundShapes.Arrow
+        CoverShape.SEMI_CIRCLE -> RoundShapes.SemiCircle
+        CoverShape.OVAL -> RoundShapes.Oval
+        CoverShape.PILL -> RoundShapes.Pill
+        CoverShape.TRIANGLE -> RoundShapes.Triangle
+        CoverShape.DIAMOND -> RoundShapes.Diamond
+        CoverShape.CLAM_SHELL -> RoundShapes.ClamShell
+        CoverShape.PENTAGON -> RoundShapes.Pentagon
+        CoverShape.GEM -> RoundShapes.Gem
+        CoverShape.SUNNY -> RoundShapes.Sunny
+        CoverShape.VERY_SUNNY -> RoundShapes.VerySunny
+        CoverShape.COOKIE_4 -> RoundShapes.Cookie4Sided
+        CoverShape.COOKIE_6 -> RoundShapes.Cookie6Sided
+        CoverShape.COOKIE_7 -> RoundShapes.Cookie7Sided
+        CoverShape.COOKIE_9 -> RoundShapes.Cookie9Sided
+        CoverShape.COOKIE_12 -> RoundShapes.Cookie12Sided
+        CoverShape.GHOSTISH -> RoundShapes.Ghostish
+        CoverShape.CLOVER_4 -> RoundShapes.Clover4Leaf
+        CoverShape.CLOVER_8 -> RoundShapes.Clover8Leaf
+        CoverShape.BURST -> RoundShapes.Burst
+        CoverShape.SOFT_BURST -> RoundShapes.SoftBurst
+        CoverShape.BOOM -> RoundShapes.Boom
+        CoverShape.SOFT_BOOM -> RoundShapes.SoftBoom
+        CoverShape.FLOWER -> RoundShapes.Flower
+        CoverShape.PUFFY -> RoundShapes.Puffy
+        CoverShape.PUFFY_DIAMOND -> RoundShapes.PuffyDiamond
+        CoverShape.PIXEL_CIRCLE -> RoundShapes.PixelCircle
+        CoverShape.PIXEL_TRIANGLE -> RoundShapes.PixelTriangle
+        CoverShape.BUN -> RoundShapes.Bun
+        CoverShape.HEART -> RoundShapes.Heart
     }
 
 private val fitted = HashMap<CoverShape, RoundedPolygon>()
 
 /** The shape fitted to a circle so it can turn and morph inside the cover's slot; made once per shape. */
-internal fun CoverShape.coverPolygon(): RoundedPolygon = fitted.getOrPut(this) { materialShape().fittedToCircle() }
+internal fun CoverShape.coverPolygon(): RoundedPolygon = fitted.getOrPut(this) { materialShape().pixelated().fittedToCircle() }

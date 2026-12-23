@@ -48,6 +48,7 @@ import io.github.aedev.flow.ui.components.shared.MediaPalette
 import io.github.aedev.flow.ui.components.shared.MediaPlaybackControls
 import io.github.aedev.flow.ui.components.shared.MediaSleepTimerSheet
 import io.github.aedev.flow.ui.components.shared.SkipDirection
+import io.github.aedev.flow.ui.pixel.PixelStarfield
 import io.github.aedev.flow.ui.screens.music.MusicPlayerViewModel
 import io.github.aedev.flow.ui.screens.music.MusicVideoSwitchViewModel
 import io.github.aedev.flow.ui.screens.music.sharedMusicPlayerViewModel
@@ -349,6 +350,9 @@ internal fun FullMusicPlayerContent(
             motionRunning = isPlayerSheetExpanded && uiState.isPlaying && !showLyricsSheet && !queueCoversArtwork,
             dim = { lyricsDim.value },
         )
+        if (!immersiveBackground) {
+            PixelStarfield(running = isPlayerSheetExpanded && uiState.isPlaying && !showLyricsSheet && !queueCoversArtwork)
+        }
 
         val sideSwipes =
             rememberMusicSideSwipes(layout, isPlayerSheetExpanded) {

@@ -3,6 +3,7 @@ package io.github.aedev.flow.ui.screens.settings
 import androidx.compose.runtime.Composable
 import io.github.aedev.flow.ui.components.settings.SettingsDestination
 import io.github.aedev.flow.ui.components.settings.SettingsTarget
+import io.github.aedev.flow.ui.pixel.PixelFxSettingsScreen
 import io.github.aedev.flow.ui.screens.equalizer.EqualizerScreen
 import io.github.aedev.flow.ui.screens.settings.about.AboutScreen
 import io.github.aedev.flow.ui.screens.settings.appearance.AppearanceScreen
@@ -122,6 +123,10 @@ internal fun SettingsDetail(
 
         SettingsDestination.PLAYER_APPEARANCE -> {
             PlayerAppearanceScreen(onBack = onBack, highlight = target.highlight)
+        }
+
+        SettingsDestination.FUN -> {
+            PixelFxSettingsScreen(onBack = onBack, highlight = target.highlight)
         }
 
         SettingsDestination.LANGUAGE_REGION -> {

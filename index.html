@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pixflow — Video, but chunkier.</title>
+<meta name="description" content="Pixflow is the 128bit family's pixel-style YouTube player: chunky pixel play button, playlists as levels, watch streaks and finished videos paying XP into 128bitlife. Coming soon.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0b16;
+    --panel:#141428;
+    --purple:#a78bfa;
+    --purple-deep:#6d28d9;
+    --orange:#ff9f1c;
+    --orange-deep:#b45309;
+    --red:#ff5d5d;
+    --yellow:#facc15;
+    --ink:#f4f1ff;
+    --muted:#9a97b8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif;overflow-x:hidden}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background-image:radial-gradient(rgba(167,139,250,.08) 1px, transparent 1px);background-size:22px 22px}
+  .wrap{max-width:960px;margin:0 auto;padding:0 20px;position:relative;z-index:1}
+  nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0}
+  .logo{display:flex;align-items:center;gap:12px;font-family:'Press Start 2P',monospace;font-size:15px}
+  .logo-mark{width:34px;height:34px;background:var(--red);display:grid;place-items:center;font-size:15px;color:#fff;box-shadow:0 4px 0 #991b1b, 4px 0 0 #991b1b, -4px 0 0 #991b1b, 0 -4px 0 #991b1b;image-rendering:pixelated}
+  .badge{font-family:'Press Start 2P',monospace;font-size:9px;color:var(--bg);background:var(--yellow);padding:8px 10px;letter-spacing:1px;box-shadow:0 4px 0 #a16207}
+  header{text-align:center;padding:52px 0 30px}
+  .eyebrow{font-family:'Press Start 2P',monospace;font-size:10px;color:var(--purple);letter-spacing:2px;margin-bottom:26px}
+  h1{font-family:'Press Start 2P',monospace;font-size:clamp(22px,5.5vw,44px);line-height:1.35;margin-bottom:24px;text-shadow:0 4px 0 #1a1a33, 4px 0 0 #1a1a33}
+  h1 .p{color:var(--purple)} h1 .o{color:var(--orange)}
+  .sub{color:var(--muted);font-size:18px;max-width:620px;margin:0 auto 20px;line-height:1.6}
+  .try{font-family:'Press Start 2P',monospace;font-size:9px;color:var(--orange);letter-spacing:1px;margin-bottom:26px}
+  .player{background:var(--panel);border:3px solid #2a2a4a;box-shadow:8px 8px 0 #000;margin-bottom:36px}
+  .screen-wrap{position:relative;background:#000;border-bottom:3px solid #2a2a4a}
+  canvas#screen{display:block;width:100%;aspect-ratio:16/9;image-rendering:pixelated}
+  .bigplay{position:absolute;inset:0;display:grid;place-items:center;cursor:pointer;background:rgba(11,11,22,.35)}
+  .bigplay .btn{width:84px;height:84px;background:var(--red);display:grid;place-items:center;font-size:34px;color:#fff;box-shadow:0 6px 0 #991b1b, 6px 0 0 #991b1b, -6px 0 0 #991b1b, 0 -6px 0 #991b1b}
+  .bigplay.hidden{display:none}
+  .nowplaying{padding:16px 18px 0}
+  .nowplaying .title{font-weight:800;font-size:17px}
+  .nowplaying .meta{color:var(--muted);font-size:13px;margin-top:4px}
+  .nowplaying .meta b{color:var(--yellow)}
+  .progress{height:16px;background:#0b0b16;border:3px solid #2a2a4a;margin:16px 18px 0;cursor:pointer;position:relative}
+  .progress i{display:block;height:100%;width:0%;background:repeating-linear-gradient(90deg,var(--red) 0 10px,#e04545 10px 20px)}
+  .controls{display:flex;align-items:center;gap:12px;padding:16px 18px;flex-wrap:wrap}
+  .cbtn{font-family:'Press Start 2P',monospace;font-size:12px;width:52px;height:46px;background:#1f1f3a;color:var(--ink);border:3px solid #2a2a4a;cursor:pointer;box-shadow:0 4px 0 #000}
+  .cbtn:hover{background:#2a2a4a}
+  .cbtn.play{background:var(--red);color:#fff;border-color:#991b1b;width:64px}
+  .clock{font-family:'Press Start 2P',monospace;font-size:10px;color:var(--muted)}
+  .vol{display:flex;align-items:center;gap:8px;margin-left:auto}
+  .vol .lbl{font-family:'Press Start 2P',monospace;font-size:9px;color:var(--muted)}
+  .volblocks{display:flex;gap:3px;cursor:pointer}
+  .volblocks i{width:10px;height:18px;background:#2a2a4a;display:block}
+  .volblocks i.on{background:var(--orange)}
+  .queue{border-top:3px solid #2a2a4a;padding:18px}
+  .queue h2{font-family:'Press Start 2P',monospace;font-size:11px;color:var(--purple);margin-bottom:14px}
+  .tape{display:flex;gap:12px;align-items:center;padding:12px 10px;border:3px solid transparent;cursor:pointer}
+  .tape:hover{background:#1a1a33}
+  .tape.active{border-color:var(--purple-deep);background:#1a1a33}
+  .tape .thumb{width:64px;height:40px;flex-shrink:0;display:grid;place-items:center;font-size:18px;border:3px solid #2a2a4a}
+  .tape .info{flex:1;min-width:0}
+  .tape .name{font-weight:800;font-size:14px}
+  .tape .meta{color:var(--muted);font-size:12px;margin-top:3px}
+  .tape .dur{font-family:'Press Start 2P',monospace;font-size:9px;color:var(--muted);flex-shrink:0}
+  .tape .done{font-family:'Press Start 2P',monospace;font-size:9px;color:var(--yellow);flex-shrink:0}
+  .quest{background:#1f1f3a;padding:14px 18px;margin:0 18px 18px;font-size:13px;line-height:1.6}
+  .quest b{color:var(--orange)}
+  .quest .bar{height:10px;background:#0b0b16;margin-top:8px}
+  .quest .bar i{display:block;height:100%;background:var(--orange);width:0%;transition:width .3s}
+  .features{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;padding:10px 0 36px}
+  .feat{background:var(--panel);border:3px solid #2a2a4a;padding:20px}
+  .feat h3{font-family:'Press Start 2P',monospace;font-size:11px;margin-bottom:10px;color:var(--purple)}
+  .feat p{color:var(--muted);font-size:14px;line-height:1.6}
+  .waitlist{background:var(--panel);border:3px solid #2a2a4a;padding:28px;text-align:center;margin-bottom:40px}
+  .waitlist h2{font-family:'Press Start 2P',monospace;font-size:14px;margin-bottom:16px}
+  .waitlist form{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .waitlist input{padding:12px 14px;background:#0b0b16;border:3px solid #2a2a4a;color:var(--ink);font-size:14px;min-width:240px}
+  .waitlist button{font-family:'Press Start 2P',monospace;font-size:10px;padding:12px 18px;background:var(--purple);color:#0b0b16;border:none;cursor:pointer;box-shadow:0 4px 0 var(--purple-deep)}
+  .waitlist .note{color:var(--muted);font-size:13px;margin-top:12px}
+  footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 40px;line-height:1.7}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(80px);background:var(--orange);color:#0b0b16;font-family:'Press Start 2P',monospace;font-size:11px;padding:14px 20px;box-shadow:0 4px 0 var(--orange-deep);transition:transform .3s;z-index:30;max-width:90vw;text-align:center}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <div class="logo"><span class="logo-mark">▶</span> PIXFLOW</div>
+    <div class="badge">COMING SOON</div>
+  </nav>
+
+  <header>
+    <p class="eyebrow">THE 128BIT FAMILY PRESENTS</p>
+    <h1>VIDEO,<br>BUT <span class="p">CHUNK</span><span class="o">IER.</span></h1>
+    <p class="sub">Pixflow is a YouTube player re-skinned in pixel style. Chunky play button, pixel progress bar, playlists as levels — and every finished video pays XP into 128bitlife.</p>
+    <p class="try">▼ TRY THE MOCK PLAYER — IT ACTUALLY PLAYS ▼</p>
+  </header>
+
+  <section class="player">
+    <div class="screen-wrap">
+      <canvas id="screen" width="320" height="180"></canvas>
+      <div class="bigplay" id="bigPlay"><div class="btn">▶</div></div>
+    </div>
+    <div class="nowplaying">
+      <div class="title" id="npTitle">—</div>
+      <div class="meta" id="npMeta">—</div>
+    </div>
+    <div class="progress" id="progress"><i id="progressFill"></i></div>
+    <div class="controls">
+      <button class="cbtn" id="prevBtn" title="Previous tape">⏮</button>
+      <button class="cbtn play" id="playBtn" title="Play / pause">▶</button>
+      <button class="cbtn" id="nextBtn" title="Next tape">⏭</button>
+      <span class="clock" id="clock">0:00 / 0:00</span>
+      <div class="vol">
+        <span class="lbl">VOL</span>
+        <div class="volblocks" id="volBlocks"></div>
+      </div>
+    </div>
+    <div class="quest">
+      <b>QUEST: FINISH THE QUEUE</b> — <span id="questText">0 / 4 tapes finished</span> · reward +25 XP into 128bitlife
+      <div class="bar"><i id="questBar"></i></div>
+    </div>
+    <div class="queue">
+      <h2>UP NEXT — LEVEL 1 PLAYLIST</h2>
+      <div id="tapeList"></div>
+    </div>
+  </section>
+
+  <section class="features">
+    <div class="feat">
+      <h3>▶ PIXEL PLAYER</h3>
+      <p>The whole YouTube experience in chunky pixels: cartridge framing, arcade controls, a progress bar you can count the squares on. Same videos, way more soul.</p>
+    </div>
+    <div class="feat">
+      <h3>🗂 PLAYLISTS = LEVELS</h3>
+      <p>Your queue is a level map. Playlists are tapes on a shelf, subscriptions are party members, and clearing a playlist is beating the level.</p>
+    </div>
+    <div class="feat">
+      <h3>🔥 WATCH STREAKS</h3>
+      <p>Daily watch streaks, finished-video badges, and a "one more video" counter that knows exactly what it did. Streaks pay XP into 128bitlife.</p>
+    </div>
+    <div class="feat">
+      <h3>⭐ XP FOR WATCHING</h3>
+      <p>Finished videos, completed playlists, and streak milestones emit events into the shared 128bit feed — watching becomes one more quest source in the family game.</p>
+    </div>
+  </section>
+
+  <section class="waitlist">
+    <h2>JOIN THE WAITLIST</h2>
+    <!-- WAITLIST: create a free form at formspree.io and replace YOUR_FORM_ID below, then it just works. -->
+    <form id="waitlistForm" action="https://formspree.io/f/YOUR_FORM_ID" method="POST">
+      <input type="email" name="email" placeholder="you@example.com" required>
+      <button type="submit">PRESS START</button>
+    </form>
+    <p class="note" id="waitlistNote">Be first to know when Pixflow launches. Sample tapes only — your real queue stays yours.</p>
+  </section>
+
+  <footer>
+    Pixflow is part of the 128bit family — one account, one shared event feed, gamified everything.<br>
+    Not affiliated with YouTube or Google. Built one pixel at a time. 🕹️
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  const tapes = [
+    {title:'I Survived 100 Days in a Pixel World', channel:'ChunkyCraft', views:'2.1M views', dur:45, hue:265, icon:'⛏️', xp:10},
+    {title:'Lo-fi Beats to Grind XP To', channel:'PixelRadio', views:'890K views', dur:60, hue:25, icon:'🎧', xp:10},
+    {title:'Speedrunning the Final Boss (World Record)', channel:'NoHitNina', views:'4.7M views', dur:38, hue:350, icon:'🏆', xp:15},
+    {title:'Every Arcade Cabinet Ever, Ranked', channel:'RetroVault', views:'1.3M views', dur:52, hue:160, icon:'🕹️', xp:10}
+  ];
+  let cur = 0, pos = 0, playing = false, vol = 7;
+  const finished = new Set();
+  const $ = id => document.getElementById(id);
+  const toastEl = $('toast');
+  let toastTimer;
+  function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(()=>toastEl.classList.remove('show'), 2600); }
+  function fmt(s){ s = Math.floor(s); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
+
+  // --- pixel scene on canvas ---
+  const cv = $('screen'), ctx = cv.getContext('2d');
+  let frame = 0;
+  function drawScene(){
+    const t = tapes[cur], W = cv.width, H = cv.height;
+    const sky = ctx.createLinearGradient(0,0,0,H);
+    sky.addColorStop(0, 'hsl(' + t.hue + ',60%,16%)');
+    sky.addColorStop(1, 'hsl(' + ((t.hue+40)%360) + ',70%,30%)');
+    ctx.fillStyle = sky; ctx.fillRect(0,0,W,H);
+    // stars
+    ctx.fillStyle = 'rgba(255,255,255,.8)';
+    for (let i=0;i<40;i++){ const x=(i*47)%W, y=(i*29)%70; if ((i+Math.floor(frame/20))%3) ctx.fillRect(x,y,2,2); }
+    // sun / moon block
+    ctx.fillStyle = '#facc15';
+    const sx = 240, sy = 26 + Math.sin(frame/40)*3;
+    ctx.fillRect(sx,sy,28,28); ctx.fillStyle='rgba(250,204,21,.35)'; ctx.fillRect(sx-6,sy-6,40,40);
+    // parallax hills (chunky steps)
+    const layers = [
+      {base:118, amp:16, speed:.15, col:'hsl(' + t.hue + ',45%,24%)'},
+      {base:140, amp:12, speed:.4,  col:'hsl(' + t.hue + ',50%,18%)'},
+      {base:162, amp:7,  speed:.9,  col:'#0b0b16'}
+    ];
+    layers.forEach(L=>{
+      ctx.fillStyle = L.col;
+      for (let x=0;x<W;x+=8){
+        const y = L.base - Math.abs(Math.sin((x + frame*L.speed)/46)) * L.amp;
+        ctx.fillRect(x, Math.round(y/4)*4, 8, H);
+      }
+    });
+    // little runner sprite
+    const rx = 60, ry = 138 + Math.abs(Math.sin(frame/6)) * -8;
+    ctx.fillStyle = '#ff9f1c'; ctx.fillRect(rx, ry, 12, 12);          // body
+    ctx.fillStyle = '#a78bfa'; ctx.fillRect(rx+2, ry-8, 8, 8);       // head
+    ctx.fillStyle = '#0b0b16';
+    const leg = Math.floor(frame/6)%2;
+    ctx.fillRect(rx+1, ry+12, 4, leg?6:3); ctx.fillRect(rx+7, ry+12, 4, leg?3:6);
+    // scanlines
+    ctx.fillStyle = 'rgba(0,0,0,.18)';
+    for (let y=0;y<H;y+=4) ctx.fillRect(0,y,W,1);
+    if (playing) frame++;
+  }
+  setInterval(drawScene, 50);
+
+  function renderQueue(){
+    const list = $('tapeList'); list.innerHTML = '';
+    tapes.forEach((t,i)=>{
+      const el = document.createElement('div');
+      el.className = 'tape' + (i===cur ? ' active' : '');
+      el.innerHTML = '<div class="thumb" style="background:hsl(' + t.hue + ',55%,22%)">' + t.icon + '</div>' +
+        '<div class="info"><div class="name">' + t.title + '</div>' +
+        '<div class="meta">' + t.channel + ' · ' + t.views + '</div></div>' +
+        (finished.has(i) ? '<span class="done">✓ +' + t.xp + ' XP</span>' : '<span class="dur">' + fmt(t.dur) + '</span>');
+      el.addEventListener('click', ()=>{ load(i); play(); });
+      list.appendChild(el);
+    });
+    $('questBar').style.width = (finished.size / tapes.length * 100) + '%';
+    $('questText').textContent = finished.size + ' / ' + tapes.length + ' tapes finished';
+  }
+  function renderNow(){
+    const t = tapes[cur];
+    $('npTitle').textContent = t.title;
+    $('npMeta').innerHTML = t.channel + ' · ' + t.views + ' · finish it for <b>+' + t.xp + ' XP</b>';
+    $('progressFill').style.width = (pos / t.dur * 100) + '%';
+    $('clock').textContent = fmt(pos) + ' / ' + fmt(t.dur);
+    $('playBtn').textContent = playing ? '⏸' : '▶';
+    $('bigPlay').classList.toggle('hidden', playing);
+  }
+  function load(i){ cur = (i + tapes.length) % tapes.length; pos = 0; frame = 0; renderQueue(); renderNow(); }
+  function play(){ playing = true; renderNow(); }
+  function pause(){ playing = false; renderNow(); }
+  function finish(){
+    const t = tapes[cur];
+    if (!finished.has(cur)){
+      finished.add(cur);
+      toast('TAPE FINISHED ✓ +' + t.xp + ' XP — ' + t.channel.toUpperCase());
+      if (finished.size === tapes.length) setTimeout(()=>toast('QUEST COMPLETE! +25 XP — FINISH THE QUEUE'), 1400);
+    }
+    renderQueue();
+    if (cur < tapes.length - 1){ load(cur+1); play(); }
+    else { pause(); pos = t.dur; renderNow(); }
+  }
+  setInterval(()=>{
+    if (!playing) return;
+    pos += 0.25;
+    if (pos >= tapes[cur].dur) finish(); else renderNow();
+  }, 250);
+
+  $('playBtn').addEventListener('click', ()=> playing ? pause() : play());
+  $('bigPlay').addEventListener('click', play);
+  $('nextBtn').addEventListener('click', ()=>{ load(cur+1); play(); });
+  $('prevBtn').addEventListener('click', ()=>{ if (pos > 3){ pos = 0; renderNow(); } else { load(cur-1); play(); } });
+  $('progress').addEventListener('click', e=>{
+    const r = e.currentTarget.getBoundingClientRect();
+    pos = tapes[cur].dur * Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    renderNow();
+  });
+
+  const vb = $('volBlocks');
+  for (let i=0;i<10;i++){
+    const b = document.createElement('i');
+    b.addEventListener('click', ()=>{ vol = i+1; renderVol(); toast('VOLUME ' + vol + ' / 10'); });
+    vb.appendChild(b);
+  }
+  function renderVol(){ [...vb.children].forEach((b,i)=> b.classList.toggle('on', i < vol)); }
+  renderVol();
+
+  $('waitlistForm').addEventListener('submit', e=>{
+    // If the Formspree ID hasn't been set yet, don't POST into the void —
+    // confirm locally instead.
+    if (e.target.action.indexOf('YOUR_FORM_ID') !== -1){
+      e.preventDefault();
+      $('waitlistNote').textContent = 'You are on the list. +10 XP for joining early.';
+      toast('+10 XP — WAITLIST JOINED');
+      e.target.reset();
+    }
+  });
+
+  load(0);
+</script>
+</body>
+</html>

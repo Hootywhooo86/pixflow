@@ -329,7 +329,7 @@ class EnhancedPlayerManager private constructor() {
                     pm
                         .newWakeLock(
                             PowerManager.PARTIAL_WAKE_LOCK,
-                            "Pixflow:AutoAdvanceWakeLock",
+                            "Flow:AutoAdvanceWakeLock",
                         ).apply { setReferenceCounted(false) }
             }
             if (advanceWakeLock?.isHeld != true) {

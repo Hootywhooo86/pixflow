@@ -7,7 +7,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationItemIconPosition
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarArrangement
-import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +18,8 @@ import androidx.compose.ui.res.stringResource
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.local.NavBarLabels
 import io.github.aedev.flow.ui.pixel.Icon
+import io.github.aedev.flow.ui.pixel.ShortNavigationBarItem
+import io.github.aedev.flow.ui.pixel.pixelTopLine
 import io.github.aedev.flow.ui.utils.LocalWindowSizeClass
 import io.github.aedev.flow.ui.utils.isMediumWidth
 
@@ -41,7 +42,7 @@ internal fun FlowNavigationBar(
     val (barTabs, overflowTabs) = splitTabsForOverflow(tabs, MAX_BAR_TABS)
 
     ShortNavigationBar(
-        modifier = modifier,
+        modifier = modifier.pixelTopLine(MaterialTheme.colorScheme.outline),
         containerColor = MaterialTheme.colorScheme.surface,
         arrangement =
             if (horizontalItems) ShortNavigationBarArrangement.Centered else ShortNavigationBarArrangement.EqualWeight,

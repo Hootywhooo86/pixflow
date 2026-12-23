@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import io.github.aedev.flow.ui.pixel.CircleShape
 import io.github.aedev.flow.ui.pixel.Icon
+import io.github.aedev.flow.ui.pixel.PixelIconButtonShapes
 import io.github.aedev.flow.ui.theme.PlayerScrimAffordance
 import io.github.aedev.flow.ui.theme.PlayerScrimContent
 
@@ -42,7 +43,7 @@ internal fun PlayerPillIconButton(
             haptic?.let(haptics::performHapticFeedback)
             onClick()
         },
-        shapes = IconButtonDefaults.shapes(),
+        shapes = PixelIconButtonShapes,
         colors =
             IconButtonDefaults.filledIconButtonColors(
                 containerColor = containerColor,

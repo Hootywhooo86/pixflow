@@ -3,7 +3,6 @@ package io.github.aedev.flow.ui.components.shared
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -19,14 +18,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -46,7 +39,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -65,8 +57,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import io.github.aedev.flow.R
-import io.github.aedev.flow.ui.pixel.Icon
+import io.github.aedev.flow.ui.pixel.PixelGlyph
+import io.github.aedev.flow.ui.pixel.PixelKeyContent
+import io.github.aedev.flow.ui.pixel.PixelKeyNavy
+import io.github.aedev.flow.ui.pixel.PixelKeyNavyEdge
+import io.github.aedev.flow.ui.pixel.PixelPlayRed
+import io.github.aedev.flow.ui.pixel.PixelPlayRedEdge
+import io.github.aedev.flow.ui.pixel.PixelPlayerIcon
 import io.github.aedev.flow.ui.pixel.RoundedCornerShape
+import io.github.aedev.flow.ui.pixel.pixelKeyFace
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -238,7 +237,7 @@ fun MediaPlaybackControls(
     ) {
         ElasticControlButton(
             weight = previousWeight,
-            icon = Icons.Rounded.SkipPrevious,
+            icon = PixelGlyph.PREVIOUS,
             contentDescription = stringResource(R.string.previous),
             onClick = {
                 lastClicked = PlaybackButtonType.PREVIOUS
@@ -249,8 +248,9 @@ fun MediaPlaybackControls(
                 }
             },
             onPressedChange = { isPreviousPressed = it },
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            containerColor = PixelKeyNavy,
+            edgeColor = PixelKeyNavyEdge,
+            contentColor = PixelKeyContent,
             iconSize = 30.dp,
             shape = if (split) splitSideShape(leading = true, pressedFraction = previousInner) else PillShape,
             onLongPressStart = { onPreviewDirectionChange(SkipDirection.PREVIOUS) },
@@ -259,7 +259,7 @@ fun MediaPlaybackControls(
 
         ElasticControlButton(
             weight = playPauseWeight,
-            icon = if (playPauseVisualState) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            icon = if (playPauseVisualState) PixelGlyph.PAUSE else PixelGlyph.PLAY,
             contentDescription =
                 if (playPauseVisualState) stringResource(R.string.pause) else stringResource(R.string.play),
             onClick = {
@@ -269,8 +269,9 @@ fun MediaPlaybackControls(
                 onPlayPauseToggle()
             },
             onPressedChange = { isPressed = it },
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = PixelPlayRed,
+            edgeColor = PixelPlayRedEdge,
+            contentColor = PixelKeyContent,
             iconSize = 36.dp,
             shape = RoundedCornerShape(playPauseCorner),
             isBuffering = isBuffering,
@@ -279,7 +280,7 @@ fun MediaPlaybackControls(
 
         ElasticControlButton(
             weight = nextWeight,
-            icon = Icons.Rounded.SkipNext,
+            icon = PixelGlyph.NEXT,
             contentDescription = stringResource(R.string.next),
             onClick = {
                 lastClicked = PlaybackButtonType.NEXT
@@ -290,8 +291,9 @@ fun MediaPlaybackControls(
                 }
             },
             onPressedChange = { isNextPressed = it },
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            containerColor = PixelKeyNavy,
+            edgeColor = PixelKeyNavyEdge,
+            contentColor = PixelKeyContent,
             iconSize = 30.dp,
             shape = if (split) splitSideShape(leading = false, pressedFraction = nextInner) else PillShape,
             onLongPressStart = { onPreviewDirectionChange(SkipDirection.NEXT) },
@@ -303,11 +305,12 @@ fun MediaPlaybackControls(
 @Composable
 private fun RowScope.ElasticControlButton(
     weight: Float,
-    icon: ImageVector,
+    icon: PixelGlyph,
     contentDescription: String?,
     onClick: () -> Unit,
     onPressedChange: (Boolean) -> Unit,
     containerColor: Color,
+    edgeColor: Color,
     contentColor: Color,
     iconSize: Dp,
     shape: Shape,
@@ -329,7 +332,7 @@ private fun RowScope.ElasticControlButton(
                 .weight(weight)
                 .fillMaxHeight()
                 .clip(shape)
-                .background(containerColor)
+                .pixelKeyFace(containerColor, edgeColor)
                 .indication(interactionSource, ripple(focusRingShape = shape, enablePressIndication = false))
                 .semantics {
                     role = Role.Button
@@ -395,8 +398,8 @@ private fun RowScope.ElasticControlButton(
                 strokeWidth = 3.dp,
             )
         } else {
-            Icon(
-                imageVector = icon,
+            PixelPlayerIcon(
+                glyph = icon,
                 contentDescription = contentDescription,
                 tint = contentColor,
                 modifier = Modifier.size(iconSize),

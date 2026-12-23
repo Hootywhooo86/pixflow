@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
@@ -56,6 +55,10 @@ import io.github.aedev.flow.R
 import io.github.aedev.flow.data.local.NavBarLabels
 import io.github.aedev.flow.data.local.NavBarLook
 import io.github.aedev.flow.ui.components.shared.MediaMiniBarDefaults
+import io.github.aedev.flow.ui.pixel.CircleShape
+import io.github.aedev.flow.ui.pixel.PixelUnit
+import io.github.aedev.flow.ui.pixel.drawNotchedRect
+import io.github.aedev.flow.ui.pixel.pixelTopLine
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -158,6 +161,7 @@ internal fun FlowFloatingNavigationBar(
     ) {
         HorizontalFloatingToolbar(
             expanded = true,
+            shape = CircleShape,
             colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
             // Items bring their own height; the toolbar's vertical padding would make the bar taller than 64 dp.
             contentPadding = PaddingValues(horizontal = sidePadding),
@@ -174,7 +178,7 @@ internal fun FlowFloatingNavigationBar(
                         scaleX = scrubScale
                         scaleY = scrubScale
                         transformOrigin = TransformOrigin(0.5f, 1f)
-                    },
+                    }.pixelTopLine(MaterialTheme.colorScheme.outline, inset = PixelUnit),
         ) {
             FloatingNavRow(
                 slots = slots,
@@ -280,12 +284,7 @@ private fun FloatingNavRow(
                         end = size.width - start
                         start = mirroredStart
                     }
-                    drawRoundRect(
-                        color = indicatorColor,
-                        topLeft = Offset(start, top),
-                        size = Size(end - start, height),
-                        cornerRadius = CornerRadius(height / 2f),
-                    )
+                    drawNotchedRect(indicatorColor, topLeft = Offset(start, top), size = Size(end - start, height))
                 }.pointerInput(scrub) {
                     if (!scrub) return@pointerInput
                     awaitEachGesture {

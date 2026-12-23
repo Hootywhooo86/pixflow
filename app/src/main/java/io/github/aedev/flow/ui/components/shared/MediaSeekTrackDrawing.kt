@@ -1,9 +1,7 @@
 package io.github.aedev.flow.ui.components.shared
 
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -13,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.lerp
 import io.github.aedev.flow.data.model.SponsorBlockSegment
+import io.github.aedev.flow.ui.pixel.drawPixelBlocks
 import io.github.aedev.flow.ui.theme.SPONSOR_BLOCK_SEGMENT_ALPHA
 import io.github.aedev.flow.ui.theme.defaultSponsorBlockColor
 import org.schabi.newpipe.extractor.stream.StreamSegment
@@ -20,8 +19,8 @@ import org.schabi.newpipe.extractor.stream.StreamSegment
 private val SponsorPointWidth = 3.dp
 private val CommentMarkDiameter = 3.dp
 
-internal val RestTrackHeight = 5.dp
-internal val ActiveTrackHeight = 10.dp
+internal val RestTrackHeight = 6.dp
+internal val ActiveTrackHeight = 12.dp
 
 /**
  * Paints the track: base, buffered, progress, chapter gaps, SponsorBlock segments and comment marks.
@@ -50,7 +49,6 @@ internal fun DrawScope.drawSeekTrack(
             (size.height - trackHeightPx) / 2f
         }
     val trackBottom = trackTop + trackHeightPx
-    val capRadius = CornerRadius(trackHeightPx / 2f)
 
     val gapWidth = lerp(2.dp.toPx(), 3.dp.toPx(), expansion)
     val boundaries =
@@ -85,19 +83,7 @@ internal fun DrawScope.drawSeekTrack(
 
     val trackPath =
         Path().apply {
-            segments.forEachIndexed { index, (segStart, segEnd) ->
-                val startRadius = if (index == 0) capRadius else CornerRadius.Zero
-                val endRadius = if (index == segments.lastIndex) capRadius else CornerRadius.Zero
-                addRoundRect(
-                    RoundRect(
-                        rect = Rect(segStart, trackTop, segEnd, trackBottom),
-                        topLeft = startRadius,
-                        topRight = endRadius,
-                        bottomRight = endRadius,
-                        bottomLeft = startRadius,
-                    ),
-                )
-            }
+            segments.fastForEach { (segStart, segEnd) -> addRect(Rect(segStart, trackTop, segEnd, trackBottom)) }
         }
 
     clipPath(trackPath) {
@@ -108,18 +94,10 @@ internal fun DrawScope.drawSeekTrack(
         )
 
         if (bufferedValue > 0f) {
-            drawRect(
-                color = colors.buffered,
-                topLeft = Offset(0f, trackTop),
-                size = Size(width * bufferedValue.coerceIn(0f, 1f), trackHeightPx),
-            )
+            drawPixelBlocks(colors.buffered, top = trackTop, height = trackHeightPx, right = width * bufferedValue.coerceIn(0f, 1f))
         }
 
-        drawRect(
-            color = colors.active,
-            topLeft = Offset(0f, trackTop),
-            size = Size(width * fraction, trackHeightPx),
-        )
+        drawPixelBlocks(colors.active, top = trackTop, height = trackHeightPx, right = width * fraction)
 
         // Drawn above progress so a segment stays visible after playback passes it.
         if (duration > 0) {
@@ -203,7 +181,7 @@ private fun DrawScope.drawCommentMarks(
     marks.fastForEach { mark ->
         val x = (mark * size.width).coerceIn(radius, maxX)
         if (x - lastX > radius * 2f) {
-            drawCircle(color = color, radius = radius, center = Offset(x, centerY))
+            drawRect(color, topLeft = Offset(x - radius, centerY - radius), size = Size(radius * 2f, radius * 2f))
             lastX = x
         }
     }

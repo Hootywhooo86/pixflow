@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -36,6 +37,7 @@ import coil3.size.Precision
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.components.shared.SkipDirection
 import io.github.aedev.flow.ui.pixel.RoundedCornerShape
+import io.github.aedev.flow.ui.pixel.pixelFrame
 import kotlinx.coroutines.launch
 
 internal val PlayerArtworkCornerRadius = 12.dp
@@ -86,6 +88,7 @@ fun PlayerArtwork(
     BoxWithConstraints(
         modifier =
             modifier
+                .then(if (invisibleSlot) Modifier else Modifier.pixelFrame(MaterialTheme.colorScheme.primary))
                 .clip(RoundedCornerShape(PlayerArtworkCornerRadius))
                 .then(if (invisibleSlot) Modifier else Modifier.background(Color.Black)),
     ) {

@@ -12,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.data.local.CoverShape
 import io.github.aedev.flow.data.local.DefaultCoverShapes
 import io.github.aedev.flow.data.local.MiniBarBackground
@@ -20,13 +19,14 @@ import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.ui.components.musicplayer.lyrics.LyricsCoverLayer
 import io.github.aedev.flow.ui.components.musicplayer.lyrics.rememberLyricsCover
 import io.github.aedev.flow.ui.components.shared.MediaMiniBarDefaults
+import io.github.aedev.flow.ui.pixel.PixelUnit
 import io.github.aedev.flow.ui.pixel.RoundedCornerShape
 import io.github.aedev.flow.ui.theme.MusicPlayerTrueBlack
 import io.github.aedev.flow.ui.theme.PlayerScrimContent
 import io.github.aedev.flow.ui.theme.PlayerScrimContentSecondary
 import io.github.aedev.flow.ui.theme.PlayerScrimImmersiveBackdrop
 
-private val OutlineWidth = 1.dp
+private val OutlineWidth = PixelUnit
 
 /**
  * Paints the mini bar in [style] over the player's card and hands its content the scheme that reads

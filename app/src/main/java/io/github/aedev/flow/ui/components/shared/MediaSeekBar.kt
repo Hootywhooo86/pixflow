@@ -4,15 +4,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -30,14 +27,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.data.model.SponsorBlockSegment
-import io.github.aedev.flow.ui.pixel.CircleShape
+import io.github.aedev.flow.ui.pixel.PixelSeekThumb
 import io.github.aedev.flow.ui.theme.PlayerScrimContent
 import org.schabi.newpipe.extractor.stream.StreamSegment
 
@@ -103,7 +99,6 @@ fun MediaSeekBar(
             // The bar sits over the video in every theme, so onSurface would be dark on dark in a light one.
             mark = PlayerScrimContent,
         )
-    val thumbStateLayerColor = primaryColor.copy(alpha = 0.18f)
 
     var edgePointerActive by remember { mutableStateOf(false) }
 
@@ -237,32 +232,18 @@ fun MediaSeekBar(
                             }
                         },
                         thumb = {
-                            Box(
+                            PixelSeekThumb(
+                                size = 16.dp,
+                                interactionSource = interactionSource,
+                                fill = thumbFillColor,
+                                accent = primaryColor,
                                 modifier =
-                                    Modifier
-                                        .size(16.dp)
-                                        .graphicsLayer {
-                                            val scale = thumbScale.value
-                                            scaleX = scale
-                                            scaleY = scale
-                                        }.drawBehind {
-                                            if (isInteracting) {
-                                                drawCircle(
-                                                    color = thumbStateLayerColor,
-                                                    radius = 20.dp.toPx(),
-                                                )
-                                            }
-                                        },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .matchParentSize()
-                                            .background(thumbFillColor, CircleShape)
-                                            .border(3.dp, primaryColor, CircleShape),
-                                )
-                            }
+                                    Modifier.graphicsLayer {
+                                        val scale = thumbScale.value
+                                        scaleX = scale
+                                        scaleY = scale
+                                    },
+                            )
                         },
                     )
                 }

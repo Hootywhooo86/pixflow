@@ -67,11 +67,7 @@ internal fun SeekHeatmapGraph(
 }
 
 /**
- * A closed area under the curve, smoothed.
- *
- * Joined with quadratic segments through the midpoints between samples rather than straight lines:
- * a hundred points across a phone-width bar puts several per pixel column, and drawing those
- * literally gives a jagged comb instead of a curve.
+ * A closed area under the curve, in square steps: each sample holds its height until the next one.
  *
  * Every sample is floored at [MIN_INTENSITY] — YouTube's own spec keeps a 4dp sliver against a 40dp
  * peak — so a quiet stretch still reads as part of the graph rather than a gap in it.
@@ -91,12 +87,8 @@ private fun buildCurve(
     for (index in 1 until markers.size) {
         val previous = markers[index - 1]
         val current = markers[index]
-        path.quadraticTo(
-            x1 = xOf(previous),
-            y1 = yOf(previous),
-            x2 = (xOf(previous) + xOf(current)) / 2f,
-            y2 = (yOf(previous) + yOf(current)) / 2f,
-        )
+        path.lineTo(xOf(current), yOf(previous))
+        path.lineTo(xOf(current), yOf(current))
     }
     path.lineTo(size.width, yOf(markers.last()))
     path.lineTo(size.width, size.height)

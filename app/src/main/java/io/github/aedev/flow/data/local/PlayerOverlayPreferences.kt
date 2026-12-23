@@ -3,7 +3,7 @@ package io.github.aedev.flow.data.local
 data class PlayerOverlayPreferences(
     val castEnabled: Boolean = true,
     val captionsEnabled: Boolean = false,
-    val pipEnabled: Boolean = false,
+    val pipEnabled: Boolean = true,
     val autoplayEnabled: Boolean = false,
     val sleepTimerEnabled: Boolean = true,
     val speedIndicatorEnabled: Boolean = false,

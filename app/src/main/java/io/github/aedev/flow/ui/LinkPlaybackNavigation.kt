@@ -13,6 +13,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.innertube.pages.isMix
+import io.github.aedev.flow.player.EnhancedPlayerManager
 import io.github.aedev.flow.player.GlobalPlayerState
 import io.github.aedev.flow.ui.components.videoplayer.PlayerDraggableState
 import io.github.aedev.flow.ui.screens.music.sharedMusicPlayerViewModel
@@ -20,6 +21,7 @@ import io.github.aedev.flow.ui.screens.player.VideoPlayerViewModel
 import io.github.aedev.flow.ui.screens.player.state.VideoPlayerUiState
 import io.github.aedev.flow.ui.screens.player.state.shouldExpandInsteadOfPlaying
 import io.github.aedev.flow.ui.screens.playlists.LinkedPlaylistViewModel
+import io.github.aedev.flow.utils.LinkStart
 
 /** Routes a link from another app opens to start playback; each plays, then leaves at once. */
 internal fun NavGraphBuilder.linkPlaybackRoutes(
@@ -84,7 +86,7 @@ internal fun NavGraphBuilder.linkPlaybackRoutes(
             if (queue != null) {
                 playerViewModel.playPlaylist(queue.items, queue.startIndex, queue.title)
             } else {
-                playerViewModel.playVideo(linkedVideo(videoId))
+                playerViewModel.playVideo(linkedVideo(videoId), startPositionMs = LinkStart.take(videoId))
             }
             withFrameNanos { }
             navController.popTransientRouteOrNavigateStart(defaultStartRoute)
@@ -105,12 +107,14 @@ internal fun NavGraphBuilder.linkPlaybackRoutes(
         // Use passed state
         val playerUiState = playerUiStateResult.value
         LaunchedEffect(effectiveVideoId) {
+            val startMs = LinkStart.take(effectiveVideoId)
             if (!playerUiState.shouldExpandInsteadOfPlaying(effectiveVideoId, GlobalPlayerState.playerState.value.currentVideoId)) {
                 val video =
                     playerUiState.cachedVideo?.takeIf { it.id == effectiveVideoId }
                         ?: linkedVideo(effectiveVideoId)
-                playerViewModel.playVideo(video)
+                playerViewModel.playVideo(video, startPositionMs = startMs)
             } else {
+                startMs?.let(EnhancedPlayerManager.getInstance()::seekTo)
                 playerViewModel.showVideoPlayer()
                 playerVisibleState.value = true
                 playerSheetState.expand()

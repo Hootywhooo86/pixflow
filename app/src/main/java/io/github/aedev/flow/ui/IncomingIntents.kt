@@ -13,6 +13,9 @@ import io.github.aedev.flow.applock.AppLock
 import io.github.aedev.flow.data.playlist.PlaylistImport
 import io.github.aedev.flow.data.playlist.PlaylistTransfer
 import io.github.aedev.flow.data.profile.SwitchIntentQueue
+import io.github.aedev.flow.family.FamilyAccount
+import io.github.aedev.flow.family.FamilyException
+import io.github.aedev.flow.family.FamilySignInLink
 import io.github.aedev.flow.notification.NotificationHelper
 import io.github.aedev.flow.player.GlobalPlayerState
 import io.github.aedev.flow.ui.components.library.message
@@ -30,6 +33,7 @@ internal class IncomingIntents(
     private val links: IncomingLinks,
     private val playlistTransfer: dagger.Lazy<PlaylistTransfer>,
     private val appLock: AppLock,
+    private val familyAccount: dagger.Lazy<FamilyAccount>,
 ) {
     private val held = mutableListOf<Pair<Intent, Boolean>>()
     private var heldJob: Job? = null
@@ -86,6 +90,20 @@ internal class IncomingIntents(
         }
     }
 
+    private fun finishSignIn(code: String) {
+        activity.lifecycleScope.launch {
+            try {
+                familyAccount.get().finishProviderSignIn(code)
+                links.openRoute("settings?target=${SettingsTarget(SettingsDestination.FAMILY).encode()}")
+            } catch (e: FamilyException) {
+                signInFailed(e.message)
+            }
+        }
+    }
+
+    private fun signInFailed(message: String?) =
+        Toast.makeText(activity, message ?: activity.getString(R.string.family_sign_in_failed), Toast.LENGTH_LONG).show()
+
     /** [isRestoringState]: a recreated activity gets its launch intent again; a playlist file in it was already imported. */
     private fun handle(
         intent: Intent,
@@ -121,6 +139,22 @@ internal class IncomingIntents(
             intent.removeExtra(io.github.aedev.flow.widget.core.action.WidgetDeepLink.EXTRA_WIDGET_ROUTE)
             links.openRoute(widgetRoute)
             return
+        }
+
+        when (val signIn = FamilySignInLink.of(intent.data)) {
+            is FamilySignInLink.Code -> {
+                if (!isRestoringState) finishSignIn(signIn.code)
+                return
+            }
+
+            is FamilySignInLink.Refused -> {
+                if (!isRestoringState) signInFailed(signIn.message)
+                return
+            }
+
+            null -> {
+                Unit
+            }
         }
 
         val linkText = linkTextOf(intent)

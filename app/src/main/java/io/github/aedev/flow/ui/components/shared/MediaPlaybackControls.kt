@@ -57,12 +57,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.pixel.CircularProgressIndicator
-import io.github.aedev.flow.ui.pixel.PixelPlayerGlyph
 import io.github.aedev.flow.ui.pixel.PixelKeyContent
 import io.github.aedev.flow.ui.pixel.PixelKeyNavy
 import io.github.aedev.flow.ui.pixel.PixelKeyNavyEdge
 import io.github.aedev.flow.ui.pixel.PixelPlayRed
 import io.github.aedev.flow.ui.pixel.PixelPlayRedEdge
+import io.github.aedev.flow.ui.pixel.PixelPlayerGlyph
 import io.github.aedev.flow.ui.pixel.PixelPlayerIcon
 import io.github.aedev.flow.ui.pixel.RoundedCornerShape
 import io.github.aedev.flow.ui.pixel.pixelKeyFace

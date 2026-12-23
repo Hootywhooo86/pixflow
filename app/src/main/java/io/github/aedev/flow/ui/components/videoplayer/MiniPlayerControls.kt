@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +46,7 @@ import io.github.aedev.flow.ui.pixel.CircularProgressIndicator
 import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.ui.pixel.IconButton
 import io.github.aedev.flow.ui.pixel.LinearProgressIndicator
+import io.github.aedev.flow.ui.pixel.PixelPipKey
 import io.github.aedev.flow.ui.pixel.RoundedCornerShape
 import io.github.aedev.flow.ui.theme.PlayerScrimContent
 import io.github.aedev.flow.ui.theme.PlayerScrimMiniButton
@@ -124,6 +126,7 @@ internal fun MiniPlayerControls(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onClose: () -> Unit,
+    onPip: (() -> Unit)? = null,
 ) {
     val isWideWindow = LocalWindowSizeClass.current.isMediumWidth
 
@@ -138,9 +141,23 @@ internal fun MiniPlayerControls(
     val topTouchSize = if (isWideWindow) 50.dp else 42.dp
     val topBgSize = if (isWideWindow) 42.dp else 34.dp
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
     ) {
+        if (onPip != null) {
+            // Between Play and Close, or under Close when a tall video leaves no room there.
+            val fitsOnTop = maxWidth >= topTouchSize * 3 + 16.dp
+            PixelPipKey(
+                onClick = onPip,
+                size = topBgSize,
+                iconSize = if (isWideWindow) 30.dp else 24.dp,
+                modifier =
+                    Modifier
+                        .align(if (fitsOnTop) Alignment.TopCenter else Alignment.CenterEnd)
+                        .padding(8.dp),
+            )
+        }
+
         IconButton(
             onClick = onPlayPause,
             modifier =

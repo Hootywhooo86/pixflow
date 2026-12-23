@@ -57,13 +57,17 @@ internal fun rememberLinkHandlingLabel(): String {
         handling = readLinkHandling(context)
         onPauseOrDispose { }
     }
-    return when (val current = handling) {
+    return linkHandlingLabel(handling)
+}
+
+@Composable
+internal fun linkHandlingLabel(handling: LinkHandling): String =
+    when (handling) {
         LinkHandling.SystemAsks -> stringResource(R.string.content_settings_open_links_system_asks)
         LinkHandling.Off -> stringResource(R.string.content_settings_open_links_off)
         LinkHandling.All -> stringResource(R.string.content_settings_open_links_all)
-        is LinkHandling.Some -> stringResource(R.string.content_settings_open_links_some, current.enabled, current.total)
+        is LinkHandling.Some -> stringResource(R.string.content_settings_open_links_some, handling.enabled, handling.total)
     }
-}
 
 /** Opens the system screen where the user picks which links Flow opens. */
 internal fun openLinkSettings(context: Context) {
@@ -78,7 +82,7 @@ internal fun openLinkSettings(context: Context) {
         .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)) } }
 }
 
-private fun readLinkHandling(context: Context): LinkHandling {
+internal fun readLinkHandling(context: Context): LinkHandling {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return LinkHandling.SystemAsks
     val state =
         runCatching {

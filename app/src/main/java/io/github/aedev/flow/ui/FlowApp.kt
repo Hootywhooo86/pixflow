@@ -64,6 +64,7 @@ import io.github.aedev.flow.ui.components.shared.MediaOpenOrigins
 import io.github.aedev.flow.ui.components.shared.SubscriptionBellAlerts
 import io.github.aedev.flow.ui.components.videoplayer.PlayerSheetValue
 import io.github.aedev.flow.ui.components.videoplayer.rememberPlayerDraggableState
+import io.github.aedev.flow.ui.pixel.PixelLinkPrompt
 import io.github.aedev.flow.ui.screens.equalizer.EqualizerViewModel
 import io.github.aedev.flow.ui.screens.home.HomeViewModel
 import io.github.aedev.flow.ui.screens.notifications.NotificationViewModel
@@ -189,6 +190,9 @@ fun FlowApp(
 
     HandleIncomingVideo(deeplinkVideoId, isShort, isSharedLink, navController, preferences, onDeeplinkConsumed)
     HandleIncomingDownload(downloadVideoId, onDownloadConsumed)
+    // A link that opened the app comes first; the question can wait for a quieter start.
+    val openedByLink = remember { deeplinkVideoId != null || pendingRoute != null || downloadVideoId != null }
+    PixelLinkPrompt(enabled = needsOnboarding == false && !openedByLink && !GlobalPlayerState.isInPipMode.collectAsState().value)
     OfflineMonitor(context, snackbarHostState, currentRoute, openDownloads)
 
     val currentEntry by navController.currentBackStackEntryAsState()

@@ -93,6 +93,9 @@ class MainActivity : ComponentActivity() {
     lateinit var appLock: AppLock
 
     @Inject
+    lateinit var familyAccount: dagger.Lazy<io.github.aedev.flow.family.FamilyAccount>
+
+    @Inject
     lateinit var playlistTransfer: dagger.Lazy<PlaylistTransfer>
 
     @Inject
@@ -107,7 +110,7 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var nowPlayingWidgetPublisher: dagger.Lazy<io.github.aedev.flow.widget.nowplaying.NowPlayingWidgetPublisher>
 
-    private val incomingIntents by lazy { IncomingIntents(this, links, playlistTransfer, appLock) }
+    private val incomingIntents by lazy { IncomingIntents(this, links, playlistTransfer, appLock, familyAccount) }
 
     private val splashController = SplashController(this)
 

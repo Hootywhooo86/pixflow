@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.PictureInPicture
 import androidx.compose.material.icons.rounded.RemoveModerator
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SlowMotionVideo
@@ -56,6 +55,7 @@ import io.github.aedev.flow.ui.pixel.CircleShape
 import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.ui.pixel.IconButton
 import io.github.aedev.flow.ui.pixel.IconToggleButton
+import io.github.aedev.flow.ui.pixel.PixelPipKey
 import io.github.aedev.flow.ui.screens.playon.PlayOnButton
 import io.github.aedev.flow.ui.theme.PlayerScrim
 import io.github.aedev.flow.ui.theme.PlayerScrimAffordance
@@ -162,13 +162,7 @@ internal fun VideoPlayerTopBar(
                 }
 
                 if (isPipSupported && preferences.pipEnabled) {
-                    TopBarIconButton(
-                        onClick = actions.onPipClick,
-                        buttonSize = actionButtonSize,
-                        iconSize = actionIconSize,
-                        icon = Icons.Rounded.PictureInPicture,
-                        contentDescription = stringResource(R.string.pip_mode),
-                    )
+                    PixelPipKey(onClick = actions.onPipClick, size = actionButtonSize, iconSize = actionIconSize)
                 }
 
                 if (sbSubmitEnabled) {

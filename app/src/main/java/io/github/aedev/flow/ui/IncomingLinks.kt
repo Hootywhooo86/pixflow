@@ -3,6 +3,7 @@ package io.github.aedev.flow.ui
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import io.github.aedev.flow.utils.LinkStart
 import io.github.aedev.flow.utils.parseYouTubeLink
 
 /**
@@ -84,6 +85,7 @@ internal class IncomingLinks {
         isShared: Boolean,
         isRestoring: Boolean,
     ): Boolean {
+        if (!isRestoring) LinkStart.remember(text)
         when (val destination = parseYouTubeLink(text)?.let(::linkDestination)) {
             is LinkDestination.Video -> if (!(isShared && isRestoring)) openVideo(destination.videoId, isShared = isShared)
             is LinkDestination.Short -> openVideo(destination.videoId, isShort = true)

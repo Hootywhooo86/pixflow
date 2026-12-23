@@ -16,10 +16,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.pixel.FilledIconButton
-import io.github.aedev.flow.ui.pixel.PixelPlayerGlyph
 import io.github.aedev.flow.ui.pixel.PixelKeyContent
 import io.github.aedev.flow.ui.pixel.PixelPlayRed
 import io.github.aedev.flow.ui.pixel.PixelPlayRedEdge
+import io.github.aedev.flow.ui.pixel.PixelPlayerGlyph
 import io.github.aedev.flow.ui.pixel.PixelPlayerIcon
 import io.github.aedev.flow.ui.pixel.RoundedCornerShape
 import io.github.aedev.flow.ui.pixel.pixelKeyFace

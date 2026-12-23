@@ -1,5 +1,6 @@
 package io.github.aedev.flow.ui.screens.player.stage
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,14 +12,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aedev.flow.R
 import io.github.aedev.flow.player.EnhancedPlayerManager
+import io.github.aedev.flow.player.PictureInPictureHelper
 import io.github.aedev.flow.ui.components.videoplayer.MiniPlayerControls
 import io.github.aedev.flow.ui.components.videoplayer.MiniPlayerCountdown
 import io.github.aedev.flow.ui.pixel.RoundedCornerShape
+import io.github.aedev.flow.ui.screens.player.effects.rememberPipPreferences
 import io.github.aedev.flow.ui.theme.PlayerScrim
 import io.github.aedev.flow.ui.theme.PlayerScrimContent
 
@@ -36,6 +40,13 @@ internal fun MiniPlayerSlot(
     val playerViewModel = session.viewModel
     val playerSheetState = session.sheetState
     val playerManager = remember { EnhancedPlayerManager.getInstance() }
+    val context = LocalContext.current
+    val activity = context as Activity
+    // A session restored at launch has no video loaded yet to float.
+    val showPip =
+        !playerUiState.isRestoredSession &&
+            rememberPipPreferences(context).manualPipButtonEnabled &&
+            PictureInPictureHelper.isPlayerPopupSupported(context)
     val countdown by playerManager.autoplayCountdown.collectAsStateWithLifecycle()
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -80,6 +91,12 @@ internal fun MiniPlayerSlot(
                 playerViewModel.playPrevious()
             },
             onClose = onClose,
+            onPip =
+                if (showPip) {
+                    { PictureInPictureHelper.requestPlayerPipMode(activity = activity, isPlaying = playerState.isPlaying) }
+                } else {
+                    null
+                },
         )
         if (playerUiState.isRestoredSession) {
             Text(

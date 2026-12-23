@@ -83,8 +83,8 @@ class VideoDownloadManager
     ) {
         companion object {
             private const val TAG = "VideoDownloadManager"
-            const val VIDEO_DIR = "Flow"
-            const val AUDIO_DIR = "Flow"
+            const val VIDEO_DIR = "Pixflow"
+            const val AUDIO_DIR = "Pixflow"
             private const val STAGING_DIR = "staging"
             private const val INTERNAL_DIR = "downloads"
 

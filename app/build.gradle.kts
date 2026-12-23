@@ -501,8 +501,8 @@ abstract class PixflowBrandStrings : DefaultTask() {
         val target = output.get().asFile.apply { deleteRecursively() }
         val entry = Regex("""<(string|plurals|string-array)\b[^>]*\bname="([^"]+)"[^>]*>.*?</\1>""", RegexOption.DOT_MATCHES_ALL)
         val comment = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL)
-        // Not the download folders (Music/Flow), and not the Deep Flow mode.
-        val brand = Regex("""(?<![A-Za-z0-9_/])(?<!/ )(?<!Deep[ -])Flow(?![A-Za-z0-9_])""")
+        // Not the Deep Flow mode.
+        val brand = Regex("""(?<![A-Za-z0-9_])(?<!Deep[ -])Flow(?![A-Za-z0-9_])""")
         val seen = mutableSetOf<String>()
         strings.files.groupBy { it.parentFile.name }.forEach { (folder, files) ->
             val renamed = linkedMapOf<String, String>()

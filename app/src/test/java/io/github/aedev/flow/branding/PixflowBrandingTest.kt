@@ -59,7 +59,7 @@ class PixflowBrandingTest {
             }
         }
         assertThat(context.getString(R.string.import_flow_backup_item_title)).isEqualTo("Import Pixflow / Flow Backup")
-        assertThat(context.getString(R.string.downloads_recover_body)).startsWith("Pixflow saves downloads in Download/Flow and Music/Flow.")
+        assertThat(context.getString(R.string.downloads_recover_body)).startsWith("Pixflow saves downloads in Download/Pixflow and Music/Pixflow.")
         assertThat(context.getString(R.string.deep_flow_long_press_hint))
             .isEqualTo("Long-press the Pixflow logo or name on Home to switch Deep Flow")
     }

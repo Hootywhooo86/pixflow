@@ -48,11 +48,6 @@ keep ai_list_source_default
 keep ai_list_source_dialog_body
 keep ai_list_source_reset
 
-# The folders downloads go to are still called Flow
-keep location_downloads_label
-keep location_movies_label
-keep settings_music_folder_label
-
 # Backups from either app can be restored
 both onboarding_import_source_flow
 both import_flow_backup_item_title

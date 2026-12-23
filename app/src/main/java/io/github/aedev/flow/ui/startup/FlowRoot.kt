@@ -46,6 +46,8 @@ import io.github.aedev.flow.ui.components.shared.ProvideChannelGroupLabels
 import io.github.aedev.flow.ui.components.shared.ProvideChannelOrganizer
 import io.github.aedev.flow.ui.components.shared.ProvideDateDisplaySettings
 import io.github.aedev.flow.ui.components.shared.card.ProvideVideoCardState
+import io.github.aedev.flow.ui.pixel.PixelBootAnimation
+import io.github.aedev.flow.ui.pixel.pixelTapFeedback
 import io.github.aedev.flow.ui.screens.crash.CrashReportScreen
 import io.github.aedev.flow.ui.screens.playon.LocalPlayOn
 import io.github.aedev.flow.ui.screens.playon.PlayOnViewModel
@@ -142,7 +144,8 @@ internal fun FlowRoot(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .semantics { testTagsAsResourceId = true },
+                                    .semantics { testTagsAsResourceId = true }
+                                    .pixelTapFeedback(),
                         ) {
                             // PiP shows only what is already playing, so the lock waits for the full app.
                             val showLock = locked && !isInPip
@@ -206,6 +209,7 @@ internal fun FlowRoot(
                                 )
                             }
                             if (showLock) AppLockScreen(appLock)
+                            PixelBootAnimation(links, splashController, blocked = locked || appUiRoot == AppUiRoot.TV)
                         }
                     }
                 }

@@ -27,6 +27,7 @@ enum class SettingsDestination(
     NAVIGATION_BAR("navigation_bar", R.string.settings_navigation_bar_title, APPEARANCE),
     DATE_TIME("date_time", R.string.settings_item_datetime, APPEARANCE),
     PLAYER_APPEARANCE("player_appearance", R.string.player_appearance_title, APPEARANCE),
+    FUN("fun", R.string.pixel_fun_title, APPEARANCE),
     LANGUAGE_REGION("language_region", R.string.settings_language_region_title),
     WIDGETS("widgets", R.string.settings_widgets_title),
     PLAYBACK("playback", R.string.settings_playback_title),

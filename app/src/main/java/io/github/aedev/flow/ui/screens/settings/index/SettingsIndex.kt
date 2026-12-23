@@ -1,6 +1,7 @@
 package io.github.aedev.flow.ui.screens.settings.index
 
 import io.github.aedev.flow.ui.components.settings.SettingEntry
+import io.github.aedev.flow.ui.pixel.PixelFxIndex
 import io.github.aedev.flow.ui.screens.equalizer.EqualizerIndex
 
 /** Every option in Settings, in the order the pages show them. */
@@ -16,6 +17,7 @@ internal object SettingsIndex {
             NavigationBarIndex.all +
             DateTimeIndex.all +
             PlayerAppearanceIndex.all +
+            PixelFxIndex.all +
             LanguageRegionIndex.all +
             PlaybackIndex.all +
             EqualizerIndex.all +

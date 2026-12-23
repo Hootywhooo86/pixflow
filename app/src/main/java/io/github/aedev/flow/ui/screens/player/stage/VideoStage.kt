@@ -34,6 +34,7 @@ import io.github.aedev.flow.ui.components.videoplayer.gesture.videoPlayerZoom
 import io.github.aedev.flow.ui.components.videoplayer.overlay.ChapterSkipFeedback
 import io.github.aedev.flow.ui.components.videoplayer.placedWhen
 import io.github.aedev.flow.ui.components.videoplayer.subtitle.Media3SubtitleOverlay
+import io.github.aedev.flow.ui.pixel.PixelVideoComplete
 import io.github.aedev.flow.ui.pixel.RoundedCornerShape
 import io.github.aedev.flow.ui.screens.player.saveChosenPlaybackSpeed
 import io.github.aedev.flow.ui.screens.player.state.PlayerSheet
@@ -336,6 +337,7 @@ internal fun VideoStage(
             Box(modifier = Modifier.matchParentSize()) {
                 PlayerStatsLayer(session = session)
             }
+            PixelVideoComplete(video, session.isFullscreenShown, Modifier.matchParentSize())
         }
     }
 }

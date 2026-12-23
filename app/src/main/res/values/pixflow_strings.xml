@@ -4,4 +4,23 @@
     <string name="theme_name_pixflow">Pixflow</string>
     <string name="theme_desc_pixflow">Night-sky navy with arcade orange and purple.</string>
     <string name="font_pixel">Pixel (Pixelify Sans)</string>
+    <string name="pixel_boot_title" translatable="false">PIXFLOW</string>
+    <string name="pixel_video_complete">VIDEO COMPLETE!</string>
+    <string name="pixel_fun_title">Fun</string>
+    <string name="pixel_fun_summary">8-bit animations, tap sounds and buzz</string>
+    <string name="pixel_fun_keywords">8-bit, pixel, retro, arcade, animation, effects, sound, haptic</string>
+    <string name="pixel_fun_effects">Effects</string>
+    <string name="pixel_fun_effects_note">Effects rest while Battery Saver is on or animations are turned off in Android\'s settings.</string>
+    <string name="pixel_fx_boot">Boot animation</string>
+    <string name="pixel_fx_boot_summary">The play block builds itself when you open Pixflow. Tap to skip.</string>
+    <string name="pixel_fx_complete">Video complete</string>
+    <string name="pixel_fx_complete_summary">A burst of blocks when a video plays to the end</string>
+    <string name="pixel_fx_stars">Starfield</string>
+    <string name="pixel_fx_stars_summary">Drifting pixel stars behind the music player</string>
+    <string name="pixel_fun_taps">Taps</string>
+    <string name="pixel_fun_taps_note">Quiet while anything is playing or Battery Saver is on.</string>
+    <string name="pixel_fx_sounds">Tap sounds</string>
+    <string name="pixel_fx_sounds_summary">An 8-bit click when you press a button</string>
+    <string name="pixel_fx_buzz">Tap buzz</string>
+    <string name="pixel_fx_buzz_summary">A short vibration when you press a button</string>
 </resources>

@@ -12,10 +12,10 @@ class AppFontTest {
     val temp = TemporaryFolder()
 
     @Test
-    fun `stored ids round trip and anything unknown is the system font`() {
+    fun `stored ids round trip and anything unknown is the pixel font`() {
         AppFont.entries.forEach { assertThat(AppFont.fromStorage(it.storageId)).isEqualTo(it) }
-        assertThat(AppFont.fromStorage(null)).isEqualTo(AppFont.SYSTEM)
-        assertThat(AppFont.fromStorage("inter")).isEqualTo(AppFont.SYSTEM)
+        assertThat(AppFont.fromStorage(null)).isEqualTo(AppFont.PIXEL)
+        assertThat(AppFont.fromStorage("inter")).isEqualTo(AppFont.PIXEL)
     }
 
     @Test

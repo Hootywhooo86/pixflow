@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +29,7 @@ import io.github.aedev.flow.ui.components.shared.CommentsTimedFollowRow
 import io.github.aedev.flow.ui.components.shared.FlowCommentsList
 import io.github.aedev.flow.ui.components.shared.rememberMediaArtworkTint
 import io.github.aedev.flow.ui.pixel.Icon
+import io.github.aedev.flow.ui.pixel.IconButton
 
 /**
  * Comments rendered as an inline panel rather than a modal sheet, so the video stays visible.

@@ -20,7 +20,6 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,14 +47,15 @@ import io.github.aedev.flow.ui.components.settings.toggleGroup
 import io.github.aedev.flow.ui.components.shared.FlowColorPickerDialog
 import io.github.aedev.flow.ui.components.shared.FlowToggleOption
 import io.github.aedev.flow.ui.pixel.CircleShape
+import io.github.aedev.flow.ui.pixel.TextButton
 import io.github.aedev.flow.ui.screens.settings.appearance.themeVariantLabel
 import io.github.aedev.flow.ui.screens.settings.index.CustomThemeIndex
 import io.github.aedev.flow.ui.theme.CustomTheme
 import io.github.aedev.flow.ui.theme.ThemeVariant
 import io.github.aedev.flow.ui.theme.toColorScheme
 import io.github.aedev.flow.utils.toHexRgb
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 private val SwatchSize = 32.dp
 private val SwatchBorder = 1.dp

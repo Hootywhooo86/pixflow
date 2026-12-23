@@ -2,7 +2,6 @@ package io.github.aedev.flow.ui.components.videoplayer.controls
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -12,6 +11,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import io.github.aedev.flow.ui.pixel.CircleShape
+import io.github.aedev.flow.ui.pixel.FilledIconButton
 import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.ui.pixel.PixelIconButtonShapes
 import io.github.aedev.flow.ui.theme.PlayerScrimAffordance

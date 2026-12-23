@@ -16,7 +16,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,6 +47,7 @@ import coil3.request.allowHardware
 import coil3.request.crossfade
 import coil3.size.Scale
 import io.github.aedev.flow.R
+import io.github.aedev.flow.ui.pixel.FilledTonalIconButton
 import io.github.aedev.flow.ui.pixel.Icon
 import kotlinx.coroutines.launch
 

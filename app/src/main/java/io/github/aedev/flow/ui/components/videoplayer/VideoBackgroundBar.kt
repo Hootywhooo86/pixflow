@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,12 +68,14 @@ import io.github.aedev.flow.ui.components.shared.rememberMediaMiniBarSwipeHandle
 import io.github.aedev.flow.ui.components.videoplayer.motion.playerOpenSpringSpec
 import io.github.aedev.flow.ui.components.videoplayer.motion.withSteadyFrames
 import io.github.aedev.flow.ui.pixel.Icon
+import io.github.aedev.flow.ui.pixel.IconButton
+import io.github.aedev.flow.ui.pixel.LinearProgressIndicator
 import io.github.aedev.flow.ui.pixel.RoundedCornerShape
 import io.github.aedev.flow.ui.screens.player.state.hasVisibleQueue
 import io.github.aedev.flow.ui.theme.PlayerGround
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 private val ThumbnailWidth = 78.dp
 private val ThumbnailStart = 10.dp

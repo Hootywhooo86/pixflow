@@ -2,7 +2,6 @@ package io.github.aedev.flow.ui.screens.music
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -12,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.github.aedev.flow.data.contentfilter.aislist.AiVerdict
 import io.github.aedev.flow.data.music.model.MusicTrack
+import io.github.aedev.flow.ui.pixel.CircularProgressIndicator
 
 /** The artist page for [channelId] through its loading and error states, as every shell opens it. */
 @Composable

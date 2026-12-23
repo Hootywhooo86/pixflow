@@ -7,7 +7,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +23,7 @@ import io.github.aedev.flow.R
 import io.github.aedev.flow.data.scrobble.AudioscrobblerKeys
 import io.github.aedev.flow.data.scrobble.ScrobbleService
 import io.github.aedev.flow.ui.components.shared.FlowAlertDialog
+import io.github.aedev.flow.ui.pixel.TextButton
 
 private val FieldSpacing = 8.dp
 

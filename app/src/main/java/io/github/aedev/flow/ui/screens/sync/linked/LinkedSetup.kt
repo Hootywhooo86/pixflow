@@ -16,11 +16,9 @@ import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +36,8 @@ import io.github.aedev.flow.sync2.device.WebDavLogin
 import io.github.aedev.flow.sync2.linking.RestoreDevice
 import io.github.aedev.flow.sync2.service.LinkedError
 import io.github.aedev.flow.ui.components.settings.SettingsNotice
+import io.github.aedev.flow.ui.pixel.Checkbox
+import io.github.aedev.flow.ui.pixel.TextButton
 import io.github.aedev.flow.ui.screens.sync.SyncActionRow
 import io.github.aedev.flow.ui.screens.sync.SyncCard
 import io.github.aedev.flow.ui.screens.sync.SyncManualEntryContent

@@ -5,6 +5,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 private const val NEW_ISSUE_URL = "https://github.com/Hootywhooo86/pixflow/issues/new"
+
 /** The code's package, as stack traces show it; the application id differs. */
 private const val APP_PACKAGE = "io.github.aedev.flow"
 private const val MAX_URL_LOG_CHARS = 1_500

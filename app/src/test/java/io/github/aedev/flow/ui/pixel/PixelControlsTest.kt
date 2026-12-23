@@ -130,8 +130,16 @@ class PixelControlsTest {
                 Checkbox(on, { on = it }, Modifier.testTag("checkbox"))
             }
         }
-        rule.onNodeWithTag("switch").assertIsOff().performClick().assertIsOn()
-        rule.onNodeWithTag("checkbox").assertIsOn().performClick().assertIsOff()
+        rule
+            .onNodeWithTag("switch")
+            .assertIsOff()
+            .performClick()
+            .assertIsOn()
+        rule
+            .onNodeWithTag("checkbox")
+            .assertIsOn()
+            .performClick()
+            .assertIsOff()
     }
 
     @Test

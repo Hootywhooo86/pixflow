@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,6 +18,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
+import io.github.aedev.flow.ui.pixel.Button
+import io.github.aedev.flow.ui.pixel.OutlinedButton
 
 @Composable
 internal fun ChannelRequestErrorState(
@@ -30,9 +30,10 @@ internal fun ChannelRequestErrorState(
 ) {
     val context = LocalContext.current
     Column(
-        modifier = modifier
-            .widthIn(max = 360.dp)
-            .padding(32.dp),
+        modifier =
+            modifier
+                .widthIn(max = 360.dp)
+                .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -54,21 +55,23 @@ internal fun ChannelRequestErrorState(
             OutlinedButton(
                 onClick = {
                     val clipboard = context.getSystemService(ClipboardManager::class.java)
-                    val copied = runCatching {
-                        clipboard?.setPrimaryClip(
-                            ClipData.newPlainText(
-                                context.getString(R.string.channel_error_log_clip_label),
-                                errorLog,
-                            )
-                        ) ?: error("Clipboard service unavailable")
-                    }.isSuccess
-                    Toast.makeText(
-                        context,
-                        context.getString(
-                            if (copied) R.string.logs_copied else R.string.logs_copy_failed
-                        ),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    val copied =
+                        runCatching {
+                            clipboard?.setPrimaryClip(
+                                ClipData.newPlainText(
+                                    context.getString(R.string.channel_error_log_clip_label),
+                                    errorLog,
+                                ),
+                            ) ?: error("Clipboard service unavailable")
+                        }.isSuccess
+                    Toast
+                        .makeText(
+                            context,
+                            context.getString(
+                                if (copied) R.string.logs_copied else R.string.logs_copy_failed,
+                            ),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                 },
                 modifier = Modifier.weight(1f),
             ) {

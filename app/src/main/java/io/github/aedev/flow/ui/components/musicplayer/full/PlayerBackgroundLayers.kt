@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +23,7 @@ import io.github.aedev.flow.ui.components.musicplayer.lyrics.LyricsCoverLayer
 import io.github.aedev.flow.ui.components.musicplayer.lyrics.rememberLyricsCover
 import io.github.aedev.flow.ui.components.musicplayer.mini.coverPolygon
 import io.github.aedev.flow.ui.components.musicplayer.mini.rememberTrackCoverShapes
+import io.github.aedev.flow.ui.pixel.toShape
 
 private const val COVER_SCRIM_ALPHA = 0.4f
 private const val SHAPE_ALPHA = 0.5f

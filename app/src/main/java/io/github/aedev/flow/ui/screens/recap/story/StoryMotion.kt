@@ -5,7 +5,6 @@ package io.github.aedev.flow.ui.screens.recap.story
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,6 +17,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import io.github.aedev.flow.ui.components.shared.drawMorph
+import io.github.aedev.flow.ui.pixel.MaterialShapes
 
 private const val BACKDROP_ALPHA_NEAR = 0.16f
 private const val BACKDROP_ALPHA_FAR = 0.10f

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -59,6 +58,7 @@ import io.github.aedev.flow.ui.components.shorts.ShortsSettingsSheetState
 import io.github.aedev.flow.ui.components.shorts.ShortsTopBar
 import io.github.aedev.flow.ui.components.shorts.rememberShortsReelSettings
 import io.github.aedev.flow.ui.components.shorts.rememberShortsSheetInsetState
+import io.github.aedev.flow.ui.pixel.LinearProgressIndicator
 import io.github.aedev.flow.ui.theme.PlayerScrim
 import io.github.aedev.flow.ui.utils.rememberIsOnWifi
 import kotlinx.coroutines.flow.combine

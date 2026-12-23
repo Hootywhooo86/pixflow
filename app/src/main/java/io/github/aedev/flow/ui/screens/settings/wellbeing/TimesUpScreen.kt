@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.HourglassBottom
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,13 +34,15 @@ import io.github.aedev.flow.data.wellbeing.DailyLimitStore
 import io.github.aedev.flow.data.wellbeing.DailyTally
 import io.github.aedev.flow.notification.DailyLimitGuard
 import io.github.aedev.flow.ui.components.stats.spentTimeLabel
+import io.github.aedev.flow.ui.pixel.Button
 import io.github.aedev.flow.ui.pixel.Icon
-import javax.inject.Inject
+import io.github.aedev.flow.ui.pixel.OutlinedButton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 private val ContentMaxWidth = 420.dp
 private val IconContainerSize = 88.dp

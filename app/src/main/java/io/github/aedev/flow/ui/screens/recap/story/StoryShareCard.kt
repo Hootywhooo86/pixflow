@@ -12,11 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +30,8 @@ import io.github.aedev.flow.data.stats.RecapSummary
 import io.github.aedev.flow.ui.components.shared.FlowMorphingPortrait
 import io.github.aedev.flow.ui.components.stats.spentTimeLabel
 import io.github.aedev.flow.ui.pixel.Icon
+import io.github.aedev.flow.ui.pixel.MaterialShapes
+import io.github.aedev.flow.ui.pixel.toShape
 import io.github.aedev.flow.ui.screens.recap.labels
 import io.github.aedev.flow.ui.screens.recap.readable
 

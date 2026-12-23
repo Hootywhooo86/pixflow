@@ -7,10 +7,10 @@
 package io.github.aedev.flow.ui.components.shared
 
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Shape
+import io.github.aedev.flow.ui.pixel.MaterialShapes
+import io.github.aedev.flow.ui.pixel.toShape
 
 /**
  * Every artist portrait wears this shape, so an artist is recognisable as

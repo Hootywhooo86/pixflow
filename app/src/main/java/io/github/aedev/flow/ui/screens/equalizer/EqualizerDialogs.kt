@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +24,7 @@ import io.github.aedev.flow.data.audio.eq.EqLimits
 import io.github.aedev.flow.ui.components.equalizer.EqResponseGraph
 import io.github.aedev.flow.ui.components.equalizer.formatGain
 import io.github.aedev.flow.ui.components.shared.FlowAlertDialog
+import io.github.aedev.flow.ui.pixel.TextButton
 
 private val PreviewHeight = 96.dp
 private val PasteFieldMinHeight = 160.dp

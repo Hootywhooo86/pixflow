@@ -48,12 +48,10 @@ private fun IconButtonShapes.pixel() = IconButtonShapes(shape.pixelState(), pres
 private fun IconToggleButtonShapes.pixel() =
     IconToggleButtonShapes(shape.pixelState(), pressedShape.pixelState(), checkedShape.pixelState())
 
-private fun ToggleButtonShapes.pixel() =
-    ToggleButtonShapes(shape.pixelState(), pressedShape.pixelState(), checkedShape.pixelState())
+private fun ToggleButtonShapes.pixel() = ToggleButtonShapes(shape.pixelState(), pressedShape.pixelState(), checkedShape.pixelState())
 
 /** The halves of a split button, whose defaults live in an object no import swap can reach. */
-fun SplitButtonShapes.pixel() =
-    SplitButtonShapes(shape.pixelState(), pressedShape?.pixelState(), checkedShape?.pixelState())
+fun SplitButtonShapes.pixel() = SplitButtonShapes(shape.pixelState(), pressedShape?.pixelState(), checkedShape?.pixelState())
 
 @Composable
 fun Button(
@@ -179,19 +177,18 @@ fun OutlinedButton(
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
-) =
-    MaterialOutlinedButton(
-        onClick = onClick,
-        shape = shape.pixel(),
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        elevation = elevation,
-        border = border,
-        contentPadding = contentPadding,
-        interactionSource = interactionSource,
-        content = content,
-    )
+) = MaterialOutlinedButton(
+    onClick = onClick,
+    shape = shape.pixel(),
+    modifier = modifier,
+    enabled = enabled,
+    colors = colors,
+    elevation = elevation,
+    border = border,
+    contentPadding = contentPadding,
+    interactionSource = interactionSource,
+    content = content,
+)
 
 @Composable
 fun OutlinedButton(
@@ -205,19 +202,18 @@ fun OutlinedButton(
     contentPadding: PaddingValues = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight),
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
-) =
-    MaterialOutlinedButton(
-        onClick = onClick,
-        shapes = shapes.pixel(),
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        elevation = elevation,
-        border = border,
-        contentPadding = contentPadding,
-        interactionSource = interactionSource,
-        content = content,
-    )
+) = MaterialOutlinedButton(
+    onClick = onClick,
+    shapes = shapes.pixel(),
+    modifier = modifier,
+    enabled = enabled,
+    colors = colors,
+    elevation = elevation,
+    border = border,
+    contentPadding = contentPadding,
+    interactionSource = interactionSource,
+    content = content,
+)
 
 @Composable
 fun TextButton(
@@ -231,19 +227,18 @@ fun TextButton(
     contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
-) =
-    MaterialTextButton(
-        onClick = onClick,
-        shape = shape.pixel(),
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        elevation = elevation,
-        border = border,
-        contentPadding = contentPadding,
-        interactionSource = interactionSource,
-        content = content,
-    )
+) = MaterialTextButton(
+    onClick = onClick,
+    shape = shape.pixel(),
+    modifier = modifier,
+    enabled = enabled,
+    colors = colors,
+    elevation = elevation,
+    border = border,
+    contentPadding = contentPadding,
+    interactionSource = interactionSource,
+    content = content,
+)
 
 @Composable
 fun TextButton(
@@ -257,19 +252,18 @@ fun TextButton(
     contentPadding: PaddingValues = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight),
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
-) =
-    MaterialTextButton(
-        onClick = onClick,
-        shapes = shapes.pixel(),
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        elevation = elevation,
-        border = border,
-        contentPadding = contentPadding,
-        interactionSource = interactionSource,
-        content = content,
-    )
+) = MaterialTextButton(
+    onClick = onClick,
+    shapes = shapes.pixel(),
+    modifier = modifier,
+    enabled = enabled,
+    colors = colors,
+    elevation = elevation,
+    border = border,
+    contentPadding = contentPadding,
+    interactionSource = interactionSource,
+    content = content,
+)
 
 @Composable
 fun IconButton(
@@ -280,16 +274,15 @@ fun IconButton(
     interactionSource: MutableInteractionSource? = null,
     shape: Shape = CircleShape,
     content: @Composable () -> Unit,
-) =
-    MaterialIconButton(
-        onClick = onClick,
-        shape = shape.pixel(),
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        interactionSource = interactionSource,
-        content = content,
-    )
+) = MaterialIconButton(
+    onClick = onClick,
+    shape = shape.pixel(),
+    modifier = modifier,
+    enabled = enabled,
+    colors = colors,
+    interactionSource = interactionSource,
+    content = content,
+)
 
 @Composable
 fun IconButton(
@@ -300,16 +293,15 @@ fun IconButton(
     colors: IconButtonColors = IconButtonDefaults.iconButtonColors(),
     interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
-) =
-    MaterialIconButton(
-        onClick = onClick,
-        shapes = shapes.pixel(),
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        interactionSource = interactionSource,
-        content = content,
-    )
+) = MaterialIconButton(
+    onClick = onClick,
+    shapes = shapes.pixel(),
+    modifier = modifier,
+    enabled = enabled,
+    colors = colors,
+    interactionSource = interactionSource,
+    content = content,
+)
 
 @Composable
 fun FilledIconButton(
@@ -409,17 +401,16 @@ fun OutlinedIconButton(
     border: BorderStroke? = IconButtonDefaults.outlinedIconButtonBorder(enabled),
     interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
-) =
-    MaterialOutlinedIconButton(
-        onClick = onClick,
-        shape = shape.pixel(),
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        border = border,
-        interactionSource = interactionSource,
-        content = content,
-    )
+) = MaterialOutlinedIconButton(
+    onClick = onClick,
+    shape = shape.pixel(),
+    modifier = modifier,
+    enabled = enabled,
+    colors = colors,
+    border = border,
+    interactionSource = interactionSource,
+    content = content,
+)
 
 @Composable
 fun OutlinedIconButton(
@@ -431,17 +422,16 @@ fun OutlinedIconButton(
     border: BorderStroke? = IconButtonDefaults.outlinedIconButtonBorder(enabled),
     interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
-) =
-    MaterialOutlinedIconButton(
-        onClick = onClick,
-        shapes = shapes.pixel(),
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        border = border,
-        interactionSource = interactionSource,
-        content = content,
-    )
+) = MaterialOutlinedIconButton(
+    onClick = onClick,
+    shapes = shapes.pixel(),
+    modifier = modifier,
+    enabled = enabled,
+    colors = colors,
+    border = border,
+    interactionSource = interactionSource,
+    content = content,
+)
 
 @Composable
 fun IconToggleButton(
@@ -453,17 +443,16 @@ fun IconToggleButton(
     interactionSource: MutableInteractionSource? = null,
     shape: Shape = CircleShape,
     content: @Composable () -> Unit,
-) =
-    MaterialIconToggleButton(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        shape = shape.pixel(),
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        interactionSource = interactionSource,
-        content = content,
-    )
+) = MaterialIconToggleButton(
+    checked = checked,
+    onCheckedChange = onCheckedChange,
+    shape = shape.pixel(),
+    modifier = modifier,
+    enabled = enabled,
+    colors = colors,
+    interactionSource = interactionSource,
+    content = content,
+)
 
 @Composable
 fun IconToggleButton(
@@ -475,17 +464,16 @@ fun IconToggleButton(
     colors: IconToggleButtonColors = IconButtonDefaults.iconToggleButtonVibrantColors(),
     interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
-) =
-    MaterialIconToggleButton(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        shapes = shapes.pixel(),
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        interactionSource = interactionSource,
-        content = content,
-    )
+) = MaterialIconToggleButton(
+    checked = checked,
+    onCheckedChange = onCheckedChange,
+    shapes = shapes.pixel(),
+    modifier = modifier,
+    enabled = enabled,
+    colors = colors,
+    interactionSource = interactionSource,
+    content = content,
+)
 
 @Composable
 fun FilledTonalIconToggleButton(
@@ -622,19 +610,18 @@ fun OutlinedToggleButton(
     contentPadding: PaddingValues = OutlinedToggleButtonDefaults.contentPaddingFor(buttonSize, hasStartIcon = icon != null),
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
-) =
-    MaterialOutlinedToggleButton(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        modifier = modifier,
-        buttonSize = buttonSize,
-        enabled = enabled,
-        icon = icon,
-        shapes = shapes.pixel(),
-        colors = colors,
-        elevation = elevation,
-        border = border,
-        contentPadding = contentPadding,
-        interactionSource = interactionSource,
-        content = content,
-    )
+) = MaterialOutlinedToggleButton(
+    checked = checked,
+    onCheckedChange = onCheckedChange,
+    modifier = modifier,
+    buttonSize = buttonSize,
+    enabled = enabled,
+    icon = icon,
+    shapes = shapes.pixel(),
+    colors = colors,
+    elevation = elevation,
+    border = border,
+    contentPadding = contentPadding,
+    interactionSource = interactionSource,
+    content = content,
+)

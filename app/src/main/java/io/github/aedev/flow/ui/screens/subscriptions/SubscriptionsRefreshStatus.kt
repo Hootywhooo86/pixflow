@@ -2,7 +2,6 @@ package io.github.aedev.flow.ui.screens.subscriptions
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.innertube.SubscriptionRefreshStage
+import io.github.aedev.flow.ui.pixel.LinearProgressIndicator
 
 private val StatusHorizontalPadding = 12.dp
 private val ProgressVerticalPadding = 4.dp

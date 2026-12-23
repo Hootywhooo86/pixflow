@@ -23,9 +23,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -48,6 +46,8 @@ import io.github.aedev.flow.R
 import io.github.aedev.flow.data.local.DoubleTapSeekZone
 import io.github.aedev.flow.ui.components.shared.FlowAlertDialog
 import io.github.aedev.flow.ui.pixel.Icon
+import io.github.aedev.flow.ui.pixel.RadioButton
+import io.github.aedev.flow.ui.pixel.TextButton
 
 private const val DIAGRAM_ASPECT_RATIO = 16f / 9f
 

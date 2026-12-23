@@ -32,6 +32,7 @@ import io.github.aedev.flow.player.RepeatMode
 import io.github.aedev.flow.ui.components.musicplayer.common.readableAccentOn
 import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.ui.pixel.RoundedCornerShape
+import io.github.aedev.flow.ui.pixel.ToggleButton
 
 private val SegmentFullRadius = 21.dp
 private val SegmentEdgeRadius = 8.dp

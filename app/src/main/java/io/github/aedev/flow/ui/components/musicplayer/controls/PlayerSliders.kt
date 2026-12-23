@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.WavyProgressIndicatorDefaults
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.data.local.SliderStyle
 import io.github.aedev.flow.ui.pixel.PixelSeekThumb
 import io.github.aedev.flow.ui.pixel.PixelSeekTrack
+import io.github.aedev.flow.ui.pixel.Slider
 import io.github.aedev.flow.ui.pixel.drawPixelThumb
 import io.github.aedev.flow.ui.pixel.drawPixelWave
 import kotlinx.coroutines.delay

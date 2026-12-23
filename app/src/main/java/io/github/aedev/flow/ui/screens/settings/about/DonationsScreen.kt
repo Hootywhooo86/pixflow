@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.VolunteerActivism
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -36,6 +34,8 @@ import io.github.aedev.flow.ui.components.donation.DonationWallets
 import io.github.aedev.flow.ui.components.donation.OPEN_COLLECTIVE_URL
 import io.github.aedev.flow.ui.components.donation.PATREON_URL
 import io.github.aedev.flow.ui.components.settings.SettingsPage
+import io.github.aedev.flow.ui.pixel.Button
+import io.github.aedev.flow.ui.pixel.FilledTonalButton
 import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.utils.copyPlainText
 import kotlinx.coroutines.launch

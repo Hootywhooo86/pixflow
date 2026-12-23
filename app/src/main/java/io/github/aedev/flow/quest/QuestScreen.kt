@@ -31,6 +31,7 @@ import io.github.aedev.flow.R
 import io.github.aedev.flow.data.local.ViewHistory
 import io.github.aedev.flow.data.local.dao.PlaylistDao
 import io.github.aedev.flow.ui.components.settings.SettingsPage
+import io.github.aedev.flow.ui.pixel.PixelFontFamily
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -141,7 +142,7 @@ internal fun LevelCard(
 ) = QuestCard(shape) {
     Text(
         stringResource(R.string.quest_level, score.level),
-        style = MaterialTheme.typography.headlineMedium,
+        style = MaterialTheme.typography.headlineMedium.copy(fontFamily = PixelFontFamily),
         color = MaterialTheme.colorScheme.primary,
     )
     CellBar(score.levelXp.toFloat() / score.levelSize, MaterialTheme.colorScheme.primary)
@@ -158,7 +159,10 @@ internal fun StreakCard(
     week: List<Boolean>,
     shape: Shape,
 ) = QuestCard(shape) {
-    Text(pluralStringResource(R.plurals.quest_streak, score.streak, score.streak), style = MaterialTheme.typography.titleLarge)
+    Text(
+        pluralStringResource(R.plurals.quest_streak, score.streak, score.streak),
+        style = MaterialTheme.typography.titleLarge.copy(fontFamily = PixelFontFamily),
+    )
     Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         week.forEach {
             Cell(if (it) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.surfaceContainerHighest, Modifier.size(24.dp))
@@ -190,7 +194,7 @@ internal fun PlaylistLevel(
     )
     Text(
         if (isClear) stringResource(R.string.quest_level_clear) else stringResource(R.string.quest_stages, level.cleared, level.stages),
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodyMedium.run { if (isClear) copy(fontFamily = PixelFontFamily) else this },
         color = if (isClear) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

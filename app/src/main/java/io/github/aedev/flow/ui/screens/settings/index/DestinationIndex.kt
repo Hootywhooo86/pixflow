@@ -88,6 +88,7 @@ internal object DestinationIndex {
             SettingsDestination.SCROBBLING -> R.string.scrobbling_summary
             SettingsDestination.BACKUP -> R.string.settings_backup_summary
             SettingsDestination.FAMILY -> R.string.family_summary
+            SettingsDestination.QUEST -> R.string.quest_summary
             SettingsDestination.SYNC -> R.string.sync_devices_summary
             SettingsDestination.PROFILES -> R.string.profiles_summary
             SettingsDestination.PROFILE_EDIT -> null

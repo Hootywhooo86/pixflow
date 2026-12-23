@@ -13,6 +13,7 @@ import io.github.aedev.flow.data.repository.YouTubeRepository
 import io.github.aedev.flow.data.stats.VideoStatsRecorder
 import io.github.aedev.flow.data.stats.ViewEvent
 import io.github.aedev.flow.data.stats.ViewFormat
+import io.github.aedev.flow.family.FamilyActivity
 import io.github.aedev.flow.player.PlayerRelatedVideosPolicy
 import io.github.aedev.flow.player.state.PlaybackCompletion
 import io.github.aedev.flow.utils.ThumbnailUrlResolver
@@ -214,6 +215,8 @@ internal class WatchSessionTracker(
 
     fun markCompleted(completion: PlaybackCompletion) {
         scope.launch { viewHistory.markCompleted(completion.videoId, completion.durationMs) }
+        val finished = session?.takeIf { it.video.id == completion.videoId && it.format == ViewFormat.LONG } ?: return
+        FamilyActivity.finishedVideo(context, finished.richVideo ?: finished.video, finished.watchedMs, completion.durationMs)
     }
 
     /** Persists a resume point without opening or grading a session; the error recovery path. */
@@ -348,6 +351,7 @@ internal class WatchSessionTracker(
                 viewAlreadySent = session.viewSent,
                 final = final,
             ) ?: return
+        FamilyActivity.watched(context, session.watchedMs - session.sentMs)
         videoStats.onView(event, video)
         session.sentMs = session.watchedMs
         if (event.counted) session.viewSent = true

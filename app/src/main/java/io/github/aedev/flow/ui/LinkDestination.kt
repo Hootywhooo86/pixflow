@@ -2,7 +2,9 @@ package io.github.aedev.flow.ui
 
 import android.content.Intent
 import io.github.aedev.flow.data.local.PlaylistRepository
+import io.github.aedev.flow.data.local.SearchFilter
 import io.github.aedev.flow.innertube.pages.isMix
+import io.github.aedev.flow.ui.screens.search.searchRoute
 import io.github.aedev.flow.utils.YouTubeLink
 
 /** Where a YouTube link opened from another app, or pasted into search, takes the user. */
@@ -25,13 +27,23 @@ internal sealed interface LinkDestination {
 /** The link text of a VIEW or shared-text intent, or null for every other intent. */
 internal fun linkTextOf(intent: Intent): String? =
     when (intent.action) {
-        Intent.ACTION_VIEW -> intent.dataString
-        Intent.ACTION_SEND -> intent.takeIf { it.type == "text/plain" }?.getStringExtra(Intent.EXTRA_TEXT)
-        else -> null
+        // 128bitPlay sends a trailer as pixflow://open?url=<YouTube link>, which no other app answers.
+        Intent.ACTION_VIEW -> {
+            intent.data?.takeIf { it.scheme == "pixflow" && it.host == "open" }?.getQueryParameter("url")
+                ?: intent.dataString
+        }
+
+        Intent.ACTION_SEND -> {
+            intent.takeIf { it.type == "text/plain" }?.getStringExtra(Intent.EXTRA_TEXT)
+        }
+
+        else -> {
+            null
+        }
     }
 
 /**
- * Null for a link Flow has no page for: a search, and a mix, which YouTube builds around a video
+ * Null for a link Flow has no page for: a mix, which YouTube builds around a video
  * and cannot be browsed on its own.
  */
 internal fun linkDestination(link: YouTubeLink): LinkDestination? =
@@ -56,7 +68,8 @@ private fun videoDestination(link: YouTubeLink.Video): LinkDestination {
 
 private fun pageRoute(link: YouTubeLink): String? =
     when (link) {
-        is YouTubeLink.Video, is YouTubeLink.Short, is YouTubeLink.Search -> null
+        is YouTubeLink.Video, is YouTubeLink.Short -> null
+        is YouTubeLink.Search -> searchRoute(link.query, SearchFilter(), depth = 1)
         is YouTubeLink.Playlist -> playlistRoute(link)
         is YouTubeLink.Album -> musicCollectionRoute(link.browseId)
         is YouTubeLink.Channel -> if (link.isMusic) musicArtistRoute(link.id) else youtubeChannelRoute(link.id)

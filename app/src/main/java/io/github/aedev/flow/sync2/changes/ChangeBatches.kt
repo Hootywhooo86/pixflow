@@ -60,7 +60,7 @@ class IncomingBatch(
     val lines: List<String>,
 )
 
-private fun recordKey(
+internal fun recordKey(
     collection: String,
     record: JsonObject,
 ): String? {

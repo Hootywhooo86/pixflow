@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.appwidget.cornerRadius
+import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
@@ -24,7 +25,7 @@ internal object WidgetDimens {
     val ProgressHeight = 4.dp
 
     // Launchers before Android 12 have no inner radius, and RemoteViews cannot clip there anyway.
-    val InnerCornerFallback = 12.dp
+    val InnerCornerFallback = 2.dp
 }
 
 /** The app's own type scale for widgets. Glance draws only system families, which is what the app uses. */
@@ -56,6 +57,8 @@ internal object WidgetText {
         TextStyle(
             color = color,
             fontSize = fontSize,
+            // Glance can't draw the app's pixel font; the system's fixed-width one is the closest.
+            fontFamily = FontFamily.Monospace,
             fontWeight =
                 when {
                     (fontWeight ?: ComposeFontWeight.Normal) >= ComposeFontWeight.SemiBold -> FontWeight.Bold
@@ -65,10 +68,10 @@ internal object WidgetText {
         )
 }
 
-/** The launcher's inner corner radius for content inside a widget. */
+/** Pixel art has no round corners; content inside a widget is squared off. */
 internal fun GlanceModifier.innerCorners(): GlanceModifier =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        cornerRadius(android.R.dimen.system_app_widget_inner_radius)
+        cornerRadius(2.dp)
     } else {
         this
     }

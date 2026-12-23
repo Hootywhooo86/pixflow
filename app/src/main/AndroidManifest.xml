@@ -214,6 +214,14 @@
                 <data android:scheme="pixflow" android:host="auth-callback" />
             </intent-filter>
 
+            <!-- "Send to Pixflow" from 128bitPlay: pixflow://open?url=<YouTube link>. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pixflow" android:host="open" />
+            </intent-filter>
+
             <!-- Share Intent for text/plain -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

@@ -239,6 +239,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         DiscordPresenceRuntime.setAppForeground(true)
         LinkedSyncWorker.syncOnOpen(this)
+        io.github.aedev.flow.family.FamilyWorker
+            .syncOnOpen(this)
     }
 
     override fun onDestroy() {
@@ -416,6 +418,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         DiscordPresenceRuntime.setAppForeground(false)
+        if (!isChangingConfigurations) {
+            io.github.aedev.flow.family.FamilyWorker
+                .syncNow(this)
+        }
         super.onStop()
         FlowCrashHandler.recordPhase(
             "activity",

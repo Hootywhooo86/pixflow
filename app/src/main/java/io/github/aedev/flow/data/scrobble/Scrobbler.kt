@@ -7,6 +7,7 @@ import io.github.aedev.flow.BuildConfig
 import io.github.aedev.flow.data.local.PrivacyGate
 import io.github.aedev.flow.data.localmedia.LocalMediaIds
 import io.github.aedev.flow.data.music.model.MusicTrack
+import io.github.aedev.flow.family.FamilyActivity
 import io.github.aedev.flow.network.ProxyAwareClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -75,6 +76,7 @@ class Scrobbler
             startedAtMs: Long,
         ) {
             if (!ScrobbleRules.counts(durationMs, playedMs)) return
+            FamilyActivity.listened(context, track, startedAtMs)
             scope.launch {
                 val settings = store.current()
                 if (settings.accounts.isEmpty() || !settings.accepts(track) || !privacyGate.allowsScrobbling()) return@launch

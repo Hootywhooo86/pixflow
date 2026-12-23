@@ -38,9 +38,7 @@ internal fun widgetProgressAt(
 }
 
 /**
- * The M3 Expressive progress bar. Playing, the played part is a scrolling wave the launcher animates
- * on its own; paused, it is a flat line. The remaining track and its stop dot are flat either way.
- * [width] is the bar's real width, which sizes the wave to the played length. Before Android 12 a
+ * The progress bar, a flat square one in Pixflow: Flow's scrolling wave stays hidden. Before Android 12 a
  * platform view cannot take a theme tint, so it falls back to Glance's flat bar.
  */
 @Composable
@@ -61,11 +59,11 @@ internal fun WidgetWavyProgress(
     }
     val views =
         RemoteViews(context.packageName, R.layout.widget_wavy_progress).apply {
-            setProgressBar(R.id.widget_progress, WIDGET_PROGRESS_MAX, if (playing) 0 else progress, false)
+            setProgressBar(R.id.widget_progress, WIDGET_PROGRESS_MAX, progress, false)
             setInt(R.id.widget_progress, "setSecondaryProgress", WIDGET_PROGRESS_MAX - progress)
             setColorProvider(R.id.widget_progress, "setProgressTintList", GlanceTheme.colors.primary, context)
             setColorProvider(R.id.widget_progress, "setSecondaryProgressTintList", GlanceTheme.colors.secondaryContainer, context)
-            setViewVisibility(R.id.widget_progress_wave_clip, if (playing) View.VISIBLE else View.GONE)
+            setViewVisibility(R.id.widget_progress_wave_clip, View.GONE)
             setViewLayoutWidth(
                 R.id.widget_progress_wave_clip,
                 width.value * progress / WIDGET_PROGRESS_MAX,

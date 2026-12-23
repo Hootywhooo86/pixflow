@@ -2,6 +2,7 @@ package io.github.aedev.flow.ui.screens.settings
 
 import androidx.compose.runtime.Composable
 import io.github.aedev.flow.family.FamilyAccountScreen
+import io.github.aedev.flow.quest.QuestScreen
 import io.github.aedev.flow.ui.components.settings.SettingsDestination
 import io.github.aedev.flow.ui.components.settings.SettingsTarget
 import io.github.aedev.flow.ui.pixel.PixelFxSettingsScreen
@@ -168,6 +169,10 @@ internal fun SettingsDetail(
 
         SettingsDestination.FAMILY -> {
             FamilyAccountScreen(onBack = onBack, highlight = target.highlight)
+        }
+
+        SettingsDestination.QUEST -> {
+            QuestScreen(onBack = onBack, highlight = target.highlight)
         }
 
         SettingsDestination.SYNC -> {

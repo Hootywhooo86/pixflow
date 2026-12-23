@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.HighQuality
@@ -46,6 +47,7 @@ internal fun destinationIcon(destination: SettingsDestination): ImageVector =
         SettingsDestination.INTEGRATIONS -> Icons.Outlined.Extension
         SettingsDestination.BACKUP -> Icons.Outlined.CloudSync
         SettingsDestination.FAMILY -> Icons.Outlined.AccountCircle
+        SettingsDestination.QUEST -> Icons.Outlined.EmojiEvents
         SettingsDestination.SYNC -> Icons.Outlined.Devices
         SettingsDestination.HISTORY -> Icons.Outlined.History
         SettingsDestination.DOWNLOADS -> Icons.Outlined.Download

@@ -118,6 +118,8 @@ class FamilyAccount internal constructor(
     /** The signed-in account's email, or null while signed out. */
     val email: Flow<String?> = store.session.map { it?.email }.distinctUntilChanged()
 
+    suspend fun currentUserId(): String? = store.session.first()?.userId
+
     suspend fun signIn(
         email: String,
         password: String,

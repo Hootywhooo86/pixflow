@@ -3,6 +3,7 @@ package io.github.aedev.flow.family
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
@@ -34,11 +36,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.components.settings.SettingsGroupScope
 import io.github.aedev.flow.ui.components.settings.SettingsPage
 import io.github.aedev.flow.ui.components.shared.FlowAlertDialog
 import io.github.aedev.flow.ui.components.shared.FlowNavRow
+import io.github.aedev.flow.ui.components.shared.FlowSwitchRow
 import io.github.aedev.flow.ui.pixel.TextButton
 import io.github.aedev.flow.ui.screens.settings.SettingsViewModel
 import kotlinx.coroutines.channels.Channel
@@ -70,9 +74,12 @@ internal sealed interface FamilyMessage {
 internal class FamilyAccountViewModel
     @Inject
     constructor(
+        @param:ApplicationContext private val context: Context,
         private val account: FamilyAccount,
+        private val options: FamilyOptions,
     ) : SettingsViewModel() {
         val email = account.email.asState(null)
+        val settings = options.settings.asState(FamilySettings())
 
         private val _providers = MutableStateFlow(emptySet<FamilyProvider>())
         val providers: StateFlow<Set<FamilyProvider>> = _providers.asStateFlow()
@@ -99,12 +106,32 @@ internal class FamilyAccountViewModel
         fun signIn(
             email: String,
             password: String,
-        ) = run { account.signIn(email, password) }
+        ) = run {
+            account.signIn(email, password)
+            FamilyWorker.syncNow(context)
+        }
 
         fun signUp(
             email: String,
             password: String,
-        ) = run { if (!account.signUp(email, password)) _messages.send(FamilyMessage.ConfirmEmail) }
+        ) = run {
+            if (account.signUp(email, password)) FamilyWorker.syncNow(context) else _messages.send(FamilyMessage.ConfirmEmail)
+        }
+
+        fun setSync(on: Boolean) {
+            viewModelScope.launch {
+                options.setSync(on)
+                if (on) FamilyWorker.syncNow(context)
+            }
+        }
+
+        fun setTimeline(on: Boolean) {
+            viewModelScope.launch { options.setTimeline(on) }
+        }
+
+        fun syncNow() {
+            FamilyWorker.syncNow(context)
+        }
 
         fun signOut() = run { account.signOut() }
 
@@ -145,6 +172,8 @@ internal fun FamilyAccountScreen(
     val providers by viewModel.providers.collectAsStateWithLifecycle()
     val dialog by viewModel.dialog.collectAsStateWithLifecycle()
     val form by viewModel.form.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val syncStatus = syncStatus(settings)
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val confirmEmail = stringResource(R.string.family_confirm_email)
@@ -159,6 +188,24 @@ internal fun FamilyAccountScreen(
         snackbarHostState = snackbar,
     ) {
         if (email != null) {
+            group(key = "family.together", header = R.string.family_together, footer = R.string.family_sync_note) {
+                toggle("family.sync", R.string.family_sync, R.string.family_sync_body, settings.sync, viewModel::setSync)
+                if (settings.sync) {
+                    action(
+                        "family.sync_now",
+                        R.string.family_sync_now,
+                        Icons.Outlined.Sync,
+                        syncStatus,
+                    ) { viewModel.syncNow() }
+                }
+                toggle(
+                    "family.timeline",
+                    R.string.family_timeline,
+                    R.string.family_timeline_body,
+                    settings.timeline,
+                    viewModel::setTimeline,
+                )
+            }
             group(key = "family.account", header = R.string.family_signed_in, footer = R.string.family_note) {
                 action("family.sign_out", R.string.family_sign_out, Icons.Outlined.Person, email) { viewModel.open(FamilyDialog.SIGN_OUT) }
                 action("family.delete", R.string.family_delete, Icons.Outlined.DeleteForever) { viewModel.open(FamilyDialog.DELETE) }
@@ -183,6 +230,31 @@ internal fun FamilyAccountScreen(
         FamilyDialog.DELETE -> ConfirmDialog(R.string.family_delete, R.string.family_delete_body, form, viewModel::delete, dismiss)
         null -> Unit
     }
+}
+
+@Composable
+private fun syncStatus(settings: FamilySettings): String =
+    settings.lastError
+        ?: if (settings.lastSyncAt > 0) {
+            stringResource(R.string.family_synced, DateUtils.getRelativeTimeSpanString(settings.lastSyncAt).toString())
+        } else {
+            stringResource(R.string.family_not_synced)
+        }
+
+private fun SettingsGroupScope.toggle(
+    key: String,
+    title: Int,
+    body: Int,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) = row(key) { shape ->
+    FlowSwitchRow(
+        title = stringResource(title),
+        supportingText = stringResource(body),
+        checked = checked,
+        onCheckedChange = onChange,
+        shape = shape,
+    )
 }
 
 private fun SettingsGroupScope.action(

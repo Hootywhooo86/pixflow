@@ -110,7 +110,7 @@ private fun SearchPill(
             modifier
                 .height(WidgetDimens.TouchTarget)
                 .background(GlanceTheme.colors.primaryContainer)
-                .cornerRadius(WidgetDimens.TouchTarget / 2)
+                .cornerRadius(2.dp)
                 .padding(horizontal = 14.dp)
                 .clickable(actionStartActivity(WidgetDeepLink.openRoute(context, WidgetDeepLink.ROUTE_SEARCH))),
         verticalAlignment = Alignment.CenterVertically,

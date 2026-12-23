@@ -42,6 +42,7 @@ enum class SettingsDestination(
     SCROBBLING("scrobbling", R.string.scrobbling_title, INTEGRATIONS),
     BACKUP("backup", R.string.settings_backup_title),
     FAMILY("family", R.string.family_title),
+    QUEST("quest", R.string.quest_title),
     SYNC("sync", R.string.sync_devices_title),
     PROFILES("profiles", R.string.profiles_title),
     PROFILE_EDIT("profile_edit", R.string.profiles_edit_title, PROFILES),

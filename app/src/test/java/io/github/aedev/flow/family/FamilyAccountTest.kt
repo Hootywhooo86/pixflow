@@ -63,7 +63,7 @@ class FamilyAccountTest {
 
     @Test
     fun `signing in keeps the session`() =
-        runBlocking {
+        runBlocking<Unit> {
             val store = Memory()
             account(store) { 200 to answer() }.signIn(" me@example.com ", "pw")
 
@@ -74,7 +74,7 @@ class FamilyAccountTest {
 
     @Test
     fun `a wrong password says so and keeps nothing`() =
-        runBlocking {
+        runBlocking<Unit> {
             val store = Memory()
             val account = account(store) { 400 to """{"code":400,"msg":"Invalid login credentials"}""" }
 
@@ -84,7 +84,7 @@ class FamilyAccountTest {
 
     @Test
     fun `a new account waits for its email`() =
-        runBlocking {
+        runBlocking<Unit> {
             val store = Memory()
             val account = account(store) { 200 to """{"id":"u1","email":"me@example.com","confirmation_sent_at":"now"}""" }
 
@@ -94,7 +94,7 @@ class FamilyAccountTest {
 
     @Test
     fun `an old token is refreshed once for callers at the same time`() =
-        runBlocking {
+        runBlocking<Unit> {
             val store = Memory(old)
             val account = account(store, now = 2_000) { if ("refresh_token" in it) 200 to answer("new") else 200 to "null" }
 
@@ -106,7 +106,7 @@ class FamilyAccountTest {
 
     @Test
     fun `being offline or the server being down does not sign out`() =
-        runBlocking {
+        runBlocking<Unit> {
             val store = Memory(old)
             assertThat(failure { account(store, now = 2_000) { throw IOException() }.rpc("x", JsonObject(emptyMap())) }).isNotNull()
             assertThat(failure { account(store, now = 2_000) { 503 to "<html>" }.rpc("x", JsonObject(emptyMap())) }).isNotNull()
@@ -115,7 +115,7 @@ class FamilyAccountTest {
 
     @Test
     fun `a revoked session signs out`() =
-        runBlocking {
+        runBlocking<Unit> {
             val store = Memory(old)
             failure {
                 account(store, now = 2_000) { 400 to """{"error_description":"Invalid Refresh Token"}""" }.rpc("x", JsonObject(emptyMap()))
@@ -125,7 +125,7 @@ class FamilyAccountTest {
 
     @Test
     fun `a refused delete keeps the account signed in`() =
-        runBlocking {
+        runBlocking<Unit> {
             val store = Memory(old)
             assertThat(failure { account(store) { 500 to "{}" }.delete() }).isNotNull()
             assertThat(store.session.value).isEqualTo(old)
@@ -136,7 +136,7 @@ class FamilyAccountTest {
 
     @Test
     fun `signing out works offline`() =
-        runBlocking {
+        runBlocking<Unit> {
             val store = Memory(old)
             account(store) { throw IOException() }.signOut()
             assertThat(store.session.value).isNull()
@@ -144,7 +144,7 @@ class FamilyAccountTest {
 
     @Test
     fun `the browser sees only the challenge and the code works once`() =
-        runBlocking {
+        runBlocking<Unit> {
             val store = Memory()
             val account = account(store) { 200 to answer() }
             val url = account.startProviderSignIn(FamilyProvider.GOOGLE)
@@ -166,7 +166,7 @@ class FamilyAccountTest {
 
     @Test
     fun `only providers the project has on are offered`() =
-        runBlocking {
+        runBlocking<Unit> {
             val account = account(Memory()) { 200 to """{"external":{"google":true,"apple":false,"email":true}}""" }
             assertThat(account.providers()).containsExactly(FamilyProvider.GOOGLE)
         }

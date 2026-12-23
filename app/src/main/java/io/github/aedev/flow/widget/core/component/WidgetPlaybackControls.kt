@@ -189,7 +189,7 @@ internal fun LikeButton(isLiked: Boolean) {
             GlanceModifier
                 .size(WidgetDimens.TouchTarget)
                 .background(if (isLiked) GlanceTheme.colors.primaryContainer else GlanceTheme.colors.widgetBackground)
-                .cornerRadius(WidgetDimens.TouchTarget / 2)
+                .cornerRadius(2.dp)
                 .clickable(actionRunCallback<ToggleLikeAction>()),
         contentAlignment = Alignment.Center,
     ) {

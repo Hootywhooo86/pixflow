@@ -18,6 +18,9 @@ prefs_datastore	flow_recap_images	main:data/stats/RecapImageResolver.kt	PROFILE	
 prefs_datastore	video_queue	main:data/video/VideoQueueStore.kt	PROFILE	private	The queue the person left.
 prefs_datastore	music_queue	main:data/local/QueuePersistence.kt	PROFILE	private	The queue the person left.
 prefs_datastore	scrobbling	main:data/scrobble/ScrobbleStore.kt	PROFILE	private	Personal Last.fm and ListenBrainz accounts and pending scrobbles.
+prefs_datastore	family_account	main:family/FamilyAccount.kt	PROFILE	private	The 128bit account session, sealed by the Keystore.
+prefs_datastore	family_options	main:family/FamilyOptions.kt	PROFILE	private	The 128bit account switches and the timeline events still waiting to be sent.
+prefs_datastore	pixel_quest	main:quest/QuestStore.kt	PROFILE	private	What was watched each day, behind the streak and XP; synced through the 128bit account.
 prefs_datastore	discord_presence	github:discord/DiscordPreferences.kt	PROFILE	private	A personal Discord link.
 prefs_datastore	sync_identity	main:sync/identity/DeviceIdentity.kt	DEVICE	-	Device id and name.
 prefs_datastore	linked_device	main:sync2/device/DeviceKeys.kt	DEVICE	-	Linked-devices keys, sealed by the Keystore; one roster member per install.

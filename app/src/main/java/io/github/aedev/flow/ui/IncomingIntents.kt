@@ -16,6 +16,7 @@ import io.github.aedev.flow.data.profile.SwitchIntentQueue
 import io.github.aedev.flow.family.FamilyAccount
 import io.github.aedev.flow.family.FamilyException
 import io.github.aedev.flow.family.FamilySignInLink
+import io.github.aedev.flow.family.FamilyWorker
 import io.github.aedev.flow.notification.NotificationHelper
 import io.github.aedev.flow.player.GlobalPlayerState
 import io.github.aedev.flow.ui.components.library.message
@@ -94,6 +95,7 @@ internal class IncomingIntents(
         activity.lifecycleScope.launch {
             try {
                 familyAccount.get().finishProviderSignIn(code)
+                FamilyWorker.syncNow(activity)
                 links.openRoute("settings?target=${SettingsTarget(SettingsDestination.FAMILY).encode()}")
             } catch (e: FamilyException) {
                 signInFailed(e.message)

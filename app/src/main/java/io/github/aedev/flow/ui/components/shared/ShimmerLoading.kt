@@ -2,7 +2,6 @@ package io.github.aedev.flow.ui.components.shared
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,6 +15,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.aedev.flow.ui.pixel.CircleShape
 
 /**
  * A loading placeholder that pulses between two surface tones. The pulse is read only while drawing,

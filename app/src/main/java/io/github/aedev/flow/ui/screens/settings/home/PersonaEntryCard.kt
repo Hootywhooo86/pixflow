@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.recommendation.FlowPersona
 import io.github.aedev.flow.ui.components.shared.FlowSpinner
+import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.ui.screens.settings.taste.PersonaEmblem
 
 private val CardPadding = 16.dp

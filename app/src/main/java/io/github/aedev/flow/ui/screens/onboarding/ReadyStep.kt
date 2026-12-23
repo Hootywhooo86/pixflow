@@ -10,7 +10,6 @@ import androidx.compose.material.icons.outlined.Interests
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.MoveToInbox
 import androidx.compose.material.icons.outlined.Subscriptions
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
@@ -24,6 +23,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.components.shared.FlowMorphingPortrait
+import io.github.aedev.flow.ui.pixel.Icon
 
 private val PortraitSize = 56.dp
 private val ChipSpacing = 8.dp

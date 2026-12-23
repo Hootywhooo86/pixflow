@@ -8,10 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,6 +32,8 @@ import io.github.aedev.flow.data.profile.ProfileAvatar
 import io.github.aedev.flow.ui.components.profiles.ProfileAvatar
 import io.github.aedev.flow.ui.components.shared.FlowColorSwatch
 import io.github.aedev.flow.ui.components.shared.FlowColorSwatchDefaults
+import io.github.aedev.flow.ui.pixel.CircleShape
+import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.ui.theme.ProfileColors
 import io.github.aedev.flow.ui.theme.profileTones
 

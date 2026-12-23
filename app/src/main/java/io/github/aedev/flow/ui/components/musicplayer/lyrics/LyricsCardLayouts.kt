@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +45,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.components.shared.FlowLogo
+import io.github.aedev.flow.ui.pixel.Icon
 
 private val CardPadding = 24.dp
 private val CardSpacing = 14.dp

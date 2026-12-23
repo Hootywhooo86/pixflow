@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,6 +22,7 @@ import io.github.aedev.flow.data.profile.Profile
 import io.github.aedev.flow.data.profile.ProfileAvatar
 import io.github.aedev.flow.data.profile.ProfileAvatarPhotos
 import io.github.aedev.flow.data.profile.displayName
+import io.github.aedev.flow.ui.pixel.CircleShape
 import io.github.aedev.flow.ui.theme.profileTones
 import java.text.BreakIterator
 

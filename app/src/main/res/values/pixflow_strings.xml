@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings Pixflow adds. Kept out of strings.xml so merges from Flow stay clean. -->
+<resources>
+    <string name="theme_name_pixflow">Pixflow</string>
+    <string name="theme_desc_pixflow">Night-sky navy with arcade orange and purple.</string>
+    <string name="font_pixel">Pixel (Pixelify Sans)</string>
+</resources>

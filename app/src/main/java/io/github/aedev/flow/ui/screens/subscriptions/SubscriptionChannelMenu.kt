@@ -8,12 +8,12 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.components.shared.ChannelOrganizeActions
+import io.github.aedev.flow.ui.pixel.Icon
 
 /**
  * The long-press menu of a subscribed channel: pin or unpin it, open it where a tap does something

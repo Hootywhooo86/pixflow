@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.ColorScheme
@@ -48,14 +47,15 @@ import io.github.aedev.flow.ui.components.settings.nav
 import io.github.aedev.flow.ui.components.settings.toggleGroup
 import io.github.aedev.flow.ui.components.shared.FlowColorPickerDialog
 import io.github.aedev.flow.ui.components.shared.FlowToggleOption
+import io.github.aedev.flow.ui.pixel.CircleShape
 import io.github.aedev.flow.ui.screens.settings.appearance.themeVariantLabel
 import io.github.aedev.flow.ui.screens.settings.index.CustomThemeIndex
 import io.github.aedev.flow.ui.theme.CustomTheme
 import io.github.aedev.flow.ui.theme.ThemeVariant
 import io.github.aedev.flow.ui.theme.toColorScheme
 import io.github.aedev.flow.utils.toHexRgb
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 private val SwatchSize = 32.dp
 private val SwatchBorder = 1.dp

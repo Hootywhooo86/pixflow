@@ -18,7 +18,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -40,6 +39,7 @@ import io.github.aedev.flow.innertube.pages.channel.ChannelFilterGroup
 import io.github.aedev.flow.ui.components.shared.FlowDropdownFilterChip
 import io.github.aedev.flow.ui.components.shared.FlowFilterChip
 import io.github.aedev.flow.ui.components.shared.FlowSearchField
+import io.github.aedev.flow.ui.pixel.Icon
 
 /**
  * A tab's filter bar. YouTube ships two controls here and they are not interchangeable: a sort menu

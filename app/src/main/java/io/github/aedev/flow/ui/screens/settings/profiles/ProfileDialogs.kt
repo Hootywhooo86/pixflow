@@ -3,7 +3,6 @@ package io.github.aedev.flow.ui.screens.settings.profiles
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
@@ -21,6 +20,7 @@ import io.github.aedev.flow.R
 import io.github.aedev.flow.data.profile.ProfileRegistry
 import io.github.aedev.flow.ui.components.profiles.switchRefusalText
 import io.github.aedev.flow.ui.components.shared.FlowAlertDialog
+import io.github.aedev.flow.ui.pixel.Icon
 
 @Composable
 internal fun RenameProfileDialog(

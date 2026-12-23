@@ -25,7 +25,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +45,7 @@ import io.github.aedev.flow.ui.components.music.item.MusicItemDensity
 import io.github.aedev.flow.ui.components.music.item.MusicTrackItem
 import io.github.aedev.flow.ui.components.shared.flowLaneItemWidth
 import io.github.aedev.flow.ui.components.shared.onMenuKey
+import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.ui.theme.Dimensions
 
 private const val PREVIEW_TRACKS = 3

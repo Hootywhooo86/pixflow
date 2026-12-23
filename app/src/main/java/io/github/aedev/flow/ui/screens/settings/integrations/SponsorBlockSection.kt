@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
@@ -36,6 +35,7 @@ import io.github.aedev.flow.ui.components.shared.FlowChoiceDialog
 import io.github.aedev.flow.ui.components.shared.FlowNavRow
 import io.github.aedev.flow.ui.components.shared.LocalDpadNavigation
 import io.github.aedev.flow.ui.components.shared.skipDpadFocus
+import io.github.aedev.flow.ui.pixel.CircleShape
 import io.github.aedev.flow.ui.screens.settings.index.IntegrationsIndex
 import io.github.aedev.flow.ui.theme.defaultSponsorBlockColor
 import io.github.aedev.flow.utils.sponsorCategoryLabelRes

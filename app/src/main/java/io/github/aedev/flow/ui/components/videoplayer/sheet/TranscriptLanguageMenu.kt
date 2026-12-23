@@ -6,7 +6,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.player.state.SubtitleOption
 import io.github.aedev.flow.ui.components.shared.FlowDropdownFilterChip
+import io.github.aedev.flow.ui.pixel.Icon
 
 /** Picks which caption track the transcript is read from, without touching the video's subtitles. */
 @Composable

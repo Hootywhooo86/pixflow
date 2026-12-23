@@ -4,12 +4,14 @@ import androidx.compose.ui.text.font.DeviceFontFamilyName
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import io.github.aedev.flow.ui.pixel.PixelFontFamily
 import java.io.File
 
 /** The font the app draws its text in. Stored by [storageId], so entries can be renamed freely. */
 enum class AppFont(
     val storageId: String,
 ) {
+    PIXEL("pixel"),
     SYSTEM("system"),
     CONDENSED("condensed"),
     SERIF("serif"),
@@ -17,7 +19,7 @@ enum class AppFont(
     ;
 
     companion object {
-        fun fromStorage(id: String?): AppFont = entries.firstOrNull { it.storageId == id } ?: SYSTEM
+        fun fromStorage(id: String?): AppFont = entries.firstOrNull { it.storageId == id } ?: PIXEL
     }
 }
 
@@ -34,6 +36,7 @@ fun appFontFamily(
     loadCustom: (File) -> FontFamily?,
 ): FontFamily =
     when (font) {
+        AppFont.PIXEL -> PixelFontFamily
         AppFont.SYSTEM -> FlowFontFamily
         AppFont.CONDENSED -> FontFamily(CondensedWeights.map { Font(DeviceFontFamilyName("sans-serif-condensed"), it) })
         AppFont.SERIF -> FontFamily.Serif

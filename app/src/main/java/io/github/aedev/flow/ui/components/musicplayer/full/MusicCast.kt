@@ -2,7 +2,6 @@ package io.github.aedev.flow.ui.components.musicplayer.full
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cast
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -12,6 +11,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.components.shared.DlnaDevicePickerDialog
+import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.ui.screens.music.MusicCastViewModel
 
 /** In the full player's top bar while the music plays on a TV, in the primary colour; it opens the picker to stop casting. */

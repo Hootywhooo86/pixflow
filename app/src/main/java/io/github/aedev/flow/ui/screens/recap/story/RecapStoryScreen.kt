@@ -23,7 +23,6 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
@@ -69,12 +68,13 @@ import io.github.aedev.flow.ui.components.shared.FlowLoadingIndicator
 import io.github.aedev.flow.ui.components.shared.LocalDpadNavigation
 import io.github.aedev.flow.ui.components.shared.drawSegmentedProgress
 import io.github.aedev.flow.ui.components.stats.spentTimeLabel
+import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.ui.screens.recap.RecapSource
 import io.github.aedev.flow.ui.screens.recap.RecapViewModel
 import io.github.aedev.flow.ui.utils.captureInto
-import kotlinx.coroutines.launch
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private val EdgePadding = 20.dp
 private val HeaderSpace = 72.dp

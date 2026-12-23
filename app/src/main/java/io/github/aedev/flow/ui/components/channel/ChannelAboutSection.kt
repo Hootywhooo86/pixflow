@@ -16,7 +16,6 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +31,7 @@ import coil3.compose.AsyncImage
 import io.github.aedev.flow.R
 import io.github.aedev.flow.innertube.pages.channel.ChannelHeader
 import io.github.aedev.flow.ui.components.shared.FlowSelectionContainer
+import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.ui.theme.extendedColors
 
 /**

@@ -14,6 +14,34 @@ import androidx.compose.ui.graphics.Color
 object FlowPalettes {
     private val palettes: Map<ThemeMode, PalettePair> =
         mapOf(
+            ThemeMode.PIXFLOW to
+                PalettePair(
+                    id = "pixflow",
+                    light =
+                        PaletteSeed(
+                            primary = Color(0xFFB45309),
+                            onPrimary = Color(0xFFFFFFFF),
+                            secondary = Color(0xFF6D28D9),
+                            background = Color(0xFFF4F1FF),
+                            surface = Color(0xFFE7E2FA),
+                            onSurface = Color(0xFF0B0B16),
+                            onSurfaceVariant = Color(0xFF55527A),
+                            outline = Color(0xFFB9B3DC),
+                            error = Color(0xFFB3261E),
+                        ),
+                    dark =
+                        PaletteSeed(
+                            primary = Color(0xFFFF9F1C),
+                            onPrimary = Color(0xFF0B0B16),
+                            secondary = Color(0xFFA78BFA),
+                            background = Color(0xFF0B0B16),
+                            surface = Color(0xFF141428),
+                            onSurface = Color(0xFFF4F1FF),
+                            onSurfaceVariant = Color(0xFF9A97B8),
+                            outline = Color(0xFF2A2A4A),
+                            error = Color(0xFFFF5D5D),
+                        ),
+                ),
             ThemeMode.DARK to
                 PalettePair(
                     id = "default",

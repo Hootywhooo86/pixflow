@@ -21,7 +21,6 @@ import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -51,6 +50,7 @@ import io.github.aedev.flow.sync.SyncState
 import io.github.aedev.flow.sync.protocol.ApplyStats
 import io.github.aedev.flow.ui.components.shared.FlowSpinner
 import io.github.aedev.flow.ui.components.shared.LocalDpadNavigation
+import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.utils.copyPlainText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

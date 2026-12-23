@@ -3,8 +3,6 @@ package io.github.aedev.flow.ui.tv.components
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -19,6 +17,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.ui.components.shared.FocusLiftDefaults
 import io.github.aedev.flow.ui.components.shared.focusLift
+import io.github.aedev.flow.ui.pixel.CircleShape
+import io.github.aedev.flow.ui.pixel.Icon
 
 /** Color set for [TvIconButton]; defaults come from the active theme. */
 @Immutable

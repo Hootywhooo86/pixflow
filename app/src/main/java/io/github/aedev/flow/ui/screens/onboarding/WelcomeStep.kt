@@ -22,7 +22,6 @@ import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.SlowMotionVideo
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,6 +39,7 @@ import androidx.graphics.shapes.RoundedPolygon
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.components.shared.FlowLogo
 import io.github.aedev.flow.ui.components.shared.FlowPopIn
+import io.github.aedev.flow.ui.pixel.Icon
 
 internal val HeroStageSize = 300.dp
 private val SatelliteIconSize = 24.dp

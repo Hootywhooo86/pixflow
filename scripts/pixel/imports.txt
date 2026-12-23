@@ -1,0 +1,5 @@
+# Library import -> Pixflow drop-in. pixelize.py rewrites the first to the second everywhere under
+# app/src/main (except ui/pixel itself). Add a line here when a new drop-in is written.
+androidx.compose.foundation.shape.RoundedCornerShape io.github.aedev.flow.ui.pixel.RoundedCornerShape
+androidx.compose.foundation.shape.CircleShape io.github.aedev.flow.ui.pixel.CircleShape
+androidx.compose.material3.Icon io.github.aedev.flow.ui.pixel.Icon

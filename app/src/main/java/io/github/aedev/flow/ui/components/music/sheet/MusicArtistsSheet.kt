@@ -2,7 +2,6 @@ package io.github.aedev.flow.ui.components.music.sheet
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,6 +22,7 @@ import io.github.aedev.flow.ui.components.shared.quickactions.QuickActionsPageHe
 import io.github.aedev.flow.ui.components.shared.quickactions.QuickActionsSheet
 import io.github.aedev.flow.ui.components.shared.quickactions.QuickActionsViewModel
 import io.github.aedev.flow.ui.components.shared.quickactions.sharedQuickActionsViewModel
+import io.github.aedev.flow.ui.pixel.Icon
 
 /** The song's artists with ids, or its channel when the source named no artist. */
 internal fun MusicTrack.menuArtists(): List<MusicArtist> =

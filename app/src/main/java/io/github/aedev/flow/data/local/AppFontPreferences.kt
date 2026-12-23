@@ -21,7 +21,7 @@ import javax.inject.Inject
 
 /** The font as Settings shows it. [customName] is set only while the custom font file is present. */
 data class AppFontSelection(
-    val font: AppFont = AppFont.SYSTEM,
+    val font: AppFont = AppFont.PIXEL,
     val customName: String? = null,
 )
 

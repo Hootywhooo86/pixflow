@@ -10,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -33,6 +32,7 @@ import io.github.aedev.flow.data.audio.eq.EqFilterType
 import io.github.aedev.flow.data.audio.eq.EqLimits
 import io.github.aedev.flow.data.audio.eq.roundToDecimals
 import io.github.aedev.flow.ui.components.shared.connectedButtonShapes
+import io.github.aedev.flow.ui.pixel.Icon
 import java.util.Locale
 import kotlin.math.ln
 import kotlin.math.pow

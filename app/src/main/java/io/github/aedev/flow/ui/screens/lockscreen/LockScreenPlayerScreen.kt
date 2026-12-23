@@ -21,7 +21,6 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +53,7 @@ import io.github.aedev.flow.ui.components.musicplayer.controls.PlayerSegmentTrai
 import io.github.aedev.flow.ui.components.musicplayer.controls.PlayerToggleButton
 import io.github.aedev.flow.ui.components.musicplayer.full.PlayerBackground
 import io.github.aedev.flow.ui.components.shared.MediaPlaybackControls
+import io.github.aedev.flow.ui.pixel.Icon
 
 private val UnlockDistance = 96.dp
 private val ActionGroupHeight = 42.dp

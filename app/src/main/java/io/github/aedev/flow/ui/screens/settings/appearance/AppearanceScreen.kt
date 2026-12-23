@@ -281,6 +281,7 @@ private fun interfaceModeSummary(mode: AppUiMode): Int =
 @Composable
 private fun fontLabel(font: AppFontSelection): String =
     when (font.font) {
+        AppFont.PIXEL -> stringResource(R.string.font_pixel)
         AppFont.SYSTEM -> stringResource(R.string.font_system_default)
         AppFont.CONDENSED -> stringResource(R.string.font_condensed)
         AppFont.SERIF -> stringResource(R.string.font_serif)

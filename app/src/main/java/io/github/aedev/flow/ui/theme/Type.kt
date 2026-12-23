@@ -6,6 +6,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import io.github.aedev.flow.ui.pixel.PixelFontFamily
 
 /** The system font (Roboto on most devices); the app font when the user has not picked another. */
 val FlowFontFamily: FontFamily = FontFamily.Default
@@ -133,7 +134,16 @@ private fun TextStyle.emphasized(weight: FontWeight = FontWeight.Bold): TextStyl
 /** The app's type scale, every role (and its emphasized form) set in [family]. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun flowTypography(family: FontFamily): Typography {
-    val base = baseTypography(family)
+    // Pixel letters are for titles and labels; paragraphs in them are hard to read.
+    val base =
+        baseTypography(family).let {
+            if (family != PixelFontFamily) return@let it
+            it.copy(
+                bodyLarge = it.bodyLarge.copy(fontFamily = FlowFontFamily),
+                bodyMedium = it.bodyMedium.copy(fontFamily = FlowFontFamily),
+                bodySmall = it.bodySmall.copy(fontFamily = FlowFontFamily),
+            )
+        }
     return base.copy(
         displayLargeEmphasized = base.displayLarge.emphasized(FontWeight.ExtraBold),
         displayMediumEmphasized = base.displayMedium.emphasized(FontWeight.ExtraBold),

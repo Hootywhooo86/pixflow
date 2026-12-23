@@ -3,13 +3,13 @@ package io.github.aedev.flow.ui.components.layout.navigation
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import io.github.aedev.flow.ui.pixel.Icon
 
 /**
  * Splits [tabs] into the ones a navigation surface with room for [capacity] items shows and the

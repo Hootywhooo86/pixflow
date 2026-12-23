@@ -46,8 +46,8 @@ data class ThemeSettings(
     val variant: ThemeVariant = ThemeVariant.DARK,
     val customThemes: List<CustomTheme> = emptyList(),
     val activeCustomId: String? = null,
-    val systemLightMode: ThemeMode = ThemeMode.DARK,
-    val systemDarkMode: ThemeMode = ThemeMode.DARK,
+    val systemLightMode: ThemeMode = ThemeMode.PIXFLOW,
+    val systemDarkMode: ThemeMode = ThemeMode.PIXFLOW,
     val systemDarkVariant: ThemeVariant = ThemeVariant.DARK,
 ) {
     val followsSystem: Boolean get() = mode == ThemeMode.SYSTEM

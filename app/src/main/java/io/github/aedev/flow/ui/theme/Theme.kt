@@ -17,6 +17,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import io.github.aedev.flow.ui.pixel.PixelShapes
 
 /**
  * What the theme preference points at: a built-in palette, Material You, the active custom theme,
@@ -27,6 +28,7 @@ import androidx.compose.ui.text.font.FontFamily
  */
 enum class ThemeMode {
     SYSTEM,
+    PIXFLOW,
     DARK,
     MONOCHROME,
     CATPPUCCIN,
@@ -189,6 +191,7 @@ fun FlowTheme(
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = MotionScheme.expressive(),
+            shapes = PixelShapes,
             typography = remember(fontFamily) { flowTypography(fontFamily) },
             content = content,
         )

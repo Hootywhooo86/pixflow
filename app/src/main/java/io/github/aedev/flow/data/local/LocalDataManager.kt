@@ -172,7 +172,7 @@ class LocalDataManager
         // Theme Settings
         val themeMode: Flow<ThemeMode> =
             context.dataStore.data.map { prefs ->
-                parseThemeMode(prefs[THEME_MODE], ThemeMode.SYSTEM)
+                parseThemeMode(prefs[THEME_MODE], ThemeMode.PIXFLOW)
             }
 
         suspend fun setThemeMode(mode: ThemeMode) {
@@ -213,7 +213,7 @@ class LocalDataManager
 
         val systemLightThemeMode: Flow<ThemeMode> =
             context.dataStore.data.map { prefs ->
-                parseThemeMode(prefs[SYSTEM_LIGHT_THEME_MODE], ThemeMode.DARK)
+                parseThemeMode(prefs[SYSTEM_LIGHT_THEME_MODE], ThemeMode.PIXFLOW)
             }
 
         suspend fun setSystemLightThemeMode(mode: ThemeMode) {
@@ -224,7 +224,7 @@ class LocalDataManager
 
         val systemDarkThemeMode: Flow<ThemeMode> =
             context.dataStore.data.map { prefs ->
-                parseThemeMode(prefs[SYSTEM_DARK_THEME_MODE], ThemeMode.DARK)
+                parseThemeMode(prefs[SYSTEM_DARK_THEME_MODE], ThemeMode.PIXFLOW)
             }
 
         suspend fun setSystemDarkThemeMode(mode: ThemeMode) {
@@ -587,14 +587,14 @@ class LocalDataManager
                 )
             val strings = exported.strings.toMutableMap()
 
-            strings[THEME_MODE.name] = parseThemeMode(prefs[THEME_MODE], ThemeMode.SYSTEM).name
+            strings[THEME_MODE.name] = parseThemeMode(prefs[THEME_MODE], ThemeMode.PIXFLOW).name
             strings[THEME_VARIANT.name] =
                 parseThemeVariant(
                     prefs[THEME_VARIANT],
                     ThemeMode.storedDefaultVariant(prefs[THEME_MODE]) ?: ThemeVariant.DARK,
                 ).name
-            strings[SYSTEM_LIGHT_THEME_MODE.name] = parseThemeMode(prefs[SYSTEM_LIGHT_THEME_MODE], ThemeMode.DARK).name
-            strings[SYSTEM_DARK_THEME_MODE.name] = parseThemeMode(prefs[SYSTEM_DARK_THEME_MODE], ThemeMode.DARK).name
+            strings[SYSTEM_LIGHT_THEME_MODE.name] = parseThemeMode(prefs[SYSTEM_LIGHT_THEME_MODE], ThemeMode.PIXFLOW).name
+            strings[SYSTEM_DARK_THEME_MODE.name] = parseThemeMode(prefs[SYSTEM_DARK_THEME_MODE], ThemeMode.PIXFLOW).name
             strings[SYSTEM_DARK_THEME_VARIANT.name] =
                 parseThemeVariant(prefs[SYSTEM_DARK_THEME_VARIANT], systemDarkFallbackVariant(prefs[SYSTEM_DARK_THEME_MODE])).name
             strings[CUSTOM_THEMES.name] = CustomThemeCodec.encodeList(readCustomThemes(prefs))

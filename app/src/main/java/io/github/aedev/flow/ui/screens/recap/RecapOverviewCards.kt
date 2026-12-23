@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +29,7 @@ import io.github.aedev.flow.ui.components.stats.StatCard
 import io.github.aedev.flow.ui.components.stats.StatClock
 import io.github.aedev.flow.ui.components.stats.rememberStatEntrance
 import io.github.aedev.flow.ui.components.stats.spentTimeLabel
+import io.github.aedev.flow.ui.pixel.Icon
 import java.time.DayOfWeek
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter

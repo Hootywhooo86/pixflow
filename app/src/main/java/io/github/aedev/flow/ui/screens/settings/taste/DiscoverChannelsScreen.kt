@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -25,6 +24,7 @@ import io.github.aedev.flow.ui.components.shared.FlowQuickSearchChips
 import io.github.aedev.flow.ui.components.shared.FlowSearchField
 import io.github.aedev.flow.ui.components.shared.MediaChannelSubscribeRow
 import io.github.aedev.flow.ui.components.shared.rememberChannelOrganizeActions
+import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.utils.formatSubscriberCount
 
 private val LoadingHeight = 160.dp

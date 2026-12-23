@@ -1,6 +1,5 @@
 package io.github.aedev.flow.ui.components.videoplayer
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -11,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.ui.components.videoplayer.motion.DraggablePlayerGeometry
 import io.github.aedev.flow.ui.components.videoplayer.motion.OpenOriginRect
 import io.github.aedev.flow.ui.components.videoplayer.motion.lerpClamped
+import io.github.aedev.flow.ui.pixel.RoundedCornerShape
 import io.github.aedev.flow.ui.theme.PlayerGround
 
 private val MiniPlayerShadowElevation = 8.dp

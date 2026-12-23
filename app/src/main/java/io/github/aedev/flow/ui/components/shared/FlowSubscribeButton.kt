@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.pixel.CircleShape
 import io.github.aedev.flow.ui.pixel.Icon
+import io.github.aedev.flow.ui.pixel.pixel
+import io.github.aedev.flow.ui.pixel.pixelFace
 
 private val MenuWidth = 200.dp
 private val MenuLabelHorizontalPadding = 16.dp
@@ -148,6 +150,7 @@ fun FlowSubscribeButton(
                         onClick = {
                             if (onNotificationChange != null) onNotificationChange(!isNotificationsEnabled) else menuExpanded = true
                         },
+                        shapes = SplitButtonDefaults.leadingButtonShapesFor(containerHeight).pixel(),
                         colors = tonalColors,
                         contentPadding =
                             if (compact) {
@@ -158,6 +161,7 @@ fun FlowSubscribeButton(
                         modifier =
                             Modifier
                                 .heightIn(min = containerHeight)
+                                .pixelFace()
                                 .then(
                                     if (showSubscribedLabel) {
                                         Modifier
@@ -190,6 +194,7 @@ fun FlowSubscribeButton(
                     SplitButtonDefaults.TonalTrailingButton(
                         checked = menuExpanded,
                         onCheckedChange = { menuExpanded = it },
+                        shapes = SplitButtonDefaults.trailingButtonShapesFor(containerHeight).pixel(),
                         colors = tonalColors,
                         contentPadding =
                             if (compact) {
@@ -197,7 +202,7 @@ fun FlowSubscribeButton(
                             } else {
                                 SplitButtonDefaults.SmallTrailingButtonContentPadding
                             },
-                        modifier = Modifier.heightIn(min = containerHeight),
+                        modifier = Modifier.heightIn(min = containerHeight).pixelFace(),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowDown,

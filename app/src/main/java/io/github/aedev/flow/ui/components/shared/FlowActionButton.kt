@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import io.github.aedev.flow.ui.pixel.Icon
+import io.github.aedev.flow.ui.pixel.pixel
 
 /**
  * The medium, full-width call to action of a page's bottom bar. With [progress] it becomes a tonal
@@ -53,7 +54,7 @@ fun FlowActionButton(
         modifier =
             modifier.heightIn(min = height).then(
                 if (progress != null) {
-                    Modifier.clip(shapes.shape).drawBehind {
+                    Modifier.clip(shapes.shape.pixel()).drawBehind {
                         drawRect(colors.secondaryContainer)
                         drawRect(colors.primaryContainer, size = Size(size.width * progress().coerceIn(0f, 1f), size.height))
                     }

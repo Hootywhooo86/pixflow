@@ -19,6 +19,13 @@ def load():
     return dict(r.split() for r in rows if r.strip() and not r.startswith("#"))
 
 
+def ktlint_order(line):
+    """Plain ASCII, then java, javax and kotlin (not kotlinx), then aliased imports."""
+    root = line[len("import "):].split(".")[0]
+    group = ("java", "javax", "kotlin").index(root) + 1 if root in ("java", "javax", "kotlin") else 0
+    return " as " in line, 0 if " as " in line else group, line
+
+
 def convert(text, swaps):
     first = IMPORT.search(text)
     if not first:
@@ -37,8 +44,7 @@ def convert(text, swaps):
             out.add(f"import {new}")
     if out == set(imports):
         return text
-    # ktlint order: plain ASCII, aliased imports last.
-    ordered = sorted(out, key=lambda i: (" as " in i, i))
+    ordered = sorted(out, key=ktlint_order)
     return text[: first.start()] + "\n".join(ordered) + body
 
 

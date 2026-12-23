@@ -30,6 +30,8 @@ LibreTube-master
 # Secrets and Local configuration
 local.properties
 *.keystore
+# Public test key for builds without signing secrets (password in android.yml). Not a secret.
+!/.github/pixflow-test.keystore
 *.jks
 key.properties
 pipepipe

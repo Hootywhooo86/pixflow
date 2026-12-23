@@ -1,0 +1,162 @@
+# Once a day: is there a new stable Flow release? Merge it, redo the pixel look, build and test it,
+# and only then move main and publish a new APK. If any step fails, main stays as it is and one
+# GitHub issue labelled "flow-sync" says what needs a person. See PIXFLOW.md.
+name: Sync Flow
+
+on:
+  schedule:
+    - cron: '43 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sync-flow
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: Merge the newest Flow release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    outputs:
+      status: ${{ steps.sync.outputs.status }}
+      tag: ${{ steps.sync.outputs.tag }}
+      sha: ${{ steps.sync.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONFLICTS_FILE: ${{ runner.temp }}/conflicts.txt
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # 3 means conflicts for a person: not an error here, the report job opens the issue.
+          scripts/pixel/sync-flow.sh || [ $? -eq 3 ]
+
+      - uses: actions/upload-artifact@v7
+        if: steps.sync.outputs.status == 'conflict'
+        with:
+          name: flow-conflicts
+          path: ${{ runner.temp }}/conflicts.txt
+
+      - name: Push the sync branch
+        if: steps.sync.outputs.status == 'merged'
+        env:
+          TAG: ${{ steps.sync.outputs.tag }}
+        run: git push --force origin "HEAD:refs/heads/sync/flow-$TAG"
+
+  # Flow's new code first runs here, with a read-only token and no signing secrets. The release job
+  # inside is skipped, but GitHub wants its permission granted by the caller anyway.
+  check:
+    name: Check
+    needs: merge
+    if: needs.merge.outputs.status == 'merged'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android.yml
+    with:
+      ref: ${{ needs.merge.outputs.sha }}
+      check_only: true
+
+  publish:
+    name: Update main
+    needs: [merge, check]
+    if: ${{ !cancelled() && needs.check.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.merge.outputs.sha }}
+          fetch-depth: 0
+
+      # Exactly the commit that was tested. Not forced: if main moved meanwhile this fails, and
+      # tomorrow's run starts again from the new main.
+      - name: Move main
+        env:
+          TAG: ${{ needs.merge.outputs.tag }}
+          SHA: ${{ needs.merge.outputs.sha }}
+        run: |
+          git push origin "$SHA:refs/heads/main"
+          git push origin --delete "sync/flow-$TAG"
+
+      # A push made with the workflow token starts no other workflow, so ask for the build.
+      - name: Build and publish the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run android.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  report:
+    name: Report
+    needs: [merge, check, publish]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@v8
+        if: needs.merge.outputs.status == 'conflict'
+        with:
+          name: flow-conflicts
+
+      - name: Open, update or close the flow-sync issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STATUS: ${{ needs.merge.outputs.status }}
+          TAG: ${{ needs.merge.outputs.tag }}
+          MERGE: ${{ needs.merge.result }}
+          CHECK: ${{ needs.check.result }}
+          PUBLISH: ${{ needs.publish.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [[ $TAG =~ ^v[0-9]+(\.[0-9]+)+$ ]] || TAG='(unknown release)'
+          issue=$(gh issue list --label flow-sync --state open --limit 1 --json number --jq '.[0].number // empty')
+
+          if [ "$STATUS" = current ] || [ "$PUBLISH" = success ]; then
+            if [ -n "$issue" ]; then
+              gh issue close "$issue" --comment "Pixflow is on Flow $TAG now. $RUN_URL"
+            fi
+            exit 0
+          fi
+
+          {
+            if [ "$STATUS" = conflict ]; then
+              echo "Flow $TAG changed the same lines as Pixflow in these files, so a person has to pick:"
+              echo
+              echo '```'
+              # File names come from Flow; keep only plain path characters.
+              tr -cd 'A-Za-z0-9_./+ \n-' < conflicts.txt
+              echo '```'
+            elif [ "$CHECK" = failure ]; then
+              echo "Flow $TAG merged cleanly, but the APK build or the unit tests failed on it."
+            elif [ "$PUBLISH" = failure ]; then
+              echo "Flow $TAG merged and passed, but the last step failed: moving main (it may have changed during the run) or starting the release build."
+            else
+              echo "The sync itself failed (merge: $MERGE, check: $CHECK, publish: $PUBLISH)."
+            fi
+            echo
+            echo "Log: $RUN_URL"
+            echo
+            echo "How to fix it is in PIXFLOW.md, \"When a sync needs help\". The sync tries again every day and closes this issue once it works."
+          } > body.md
+          title="Flow $TAG needs help to merge"
+          if [ -n "$issue" ]; then
+            gh issue edit "$issue" --title "$title" --body-file body.md
+          else
+            gh label create flow-sync --color FF9F1C --description "Automatic merge from Flow needs a person" --force
+            gh issue create --title "$title" --label flow-sync --body-file body.md
+          fi

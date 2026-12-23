@@ -1,0 +1,234 @@
+# Builds the Pixflow APKs on every push that touches the app, and publishes them as a GitHub
+# Release so they can be downloaded straight to a phone. From main it becomes the latest release
+# (once the tests pass); from any other branch, a prerelease.
+# Run it by hand from the Actions tab with "Run workflow". The Flow sync calls it to check a merge.
+name: Android APK
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'scripts/pixel/**'
+      - '.github/ci-gradle.properties'
+      - '.github/pixflow-test.keystore'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+  # A called run only checks: github.run_number would be the caller's, so it never publishes.
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build and test
+        required: true
+        type: string
+      check_only:
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}
+  # A newer push replaces the running build, except on main, where a release may be going out.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      version: ${{ steps.apk.outputs.version }}
+      signer: ${{ steps.apk.outputs.signer }}
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install the Android SDK platform
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
+          ls "$ANDROID_HOME/platforms"
+
+      - name: Use the CI Gradle settings
+        run: mkdir -p ~/.gradle && cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # Your own key from the repository secrets, or the public test key in .github. Either way the
+      # key is the same every time, so builds install over each other.
+      - name: Choose the signing key
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            if [ -z "$SECRET_STORE_PASSWORD" ] || [ -z "$SECRET_KEY_ALIAS" ] || [ -z "$SECRET_KEY_PASSWORD" ]; then
+              echo "::error::KEYSTORE_BASE64 is set, but STORE_PASSWORD, KEY_ALIAS or KEY_PASSWORD is missing."
+              exit 1
+            fi
+            base64 --decode <<< "$KEYSTORE_BASE64" > release.keystore
+            key="private"
+            { echo "STORE_PASSWORD=$SECRET_STORE_PASSWORD"
+              echo "KEY_ALIAS=$SECRET_KEY_ALIAS"
+              echo "KEY_PASSWORD=$SECRET_KEY_PASSWORD"; } >> "$GITHUB_ENV"
+          else
+            cp .github/pixflow-test.keystore release.keystore
+            key="test"
+            { echo "STORE_PASSWORD=android"
+              echo "KEY_ALIAS=pixflow"
+              echo "KEY_PASSWORD=android"; } >> "$GITHUB_ENV"
+          fi
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Build the APKs
+        env:
+          PIXFLOW_BUILD_NUMBER: ${{ github.run_number }}
+        run: ./gradlew :app:assembleGithubRelease --stacktrace
+
+      # An unsigned APK can't be installed: apksigner fails the run here, before anything is published.
+      - name: Check signatures and name the APKs
+        id: apk
+        run: |
+          out=app/build/outputs/apk/github/release
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          mkdir dist
+          cp "$out/app-github-universal-release.apk" dist/pixflow.apk
+          cp "$out/app-github-arm64-v8a-release.apk" dist/pixflow-arm64-v8a.apk
+          cp "$out/app-github-armeabi-v7a-release.apk" dist/pixflow-armeabi-v7a.apk
+          expected=$(keytool -exportcert -keystore release.keystore -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" | sha256sum | cut -d' ' -f1)
+          for apk in dist/*.apk; do
+            signer=$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
+            if [ -z "$signer" ] || [ "$signer" != "$expected" ]; then
+              echo "::error::$apk is signed with '$signer', expected '$expected'"
+              exit 1
+            fi
+          done
+          (cd dist && sha256sum ./*.apk | sed 's|\./||' | tee checksums.txt)
+          version=$(jq -r '.elements[0].versionName' "$out/output-metadata.json")
+          version=${version%%-*}
+          [[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::unexpected versionName '$version'"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "signer=$expected" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pixflow-apks
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      # Turns the short names in a crash report back into source lines (retrace).
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pixflow-r8-mapping
+          path: app/build/outputs/mapping/githubRelease/mapping.txt
+          if-no-files-found: warn
+          retention-days: 90
+
+  tests:
+    name: Pixel check and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      - name: Every screen uses the pixel drop-ins
+        run: python3 scripts/pixel/pixelize.py --check
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install the Android SDK platform
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
+
+      - name: Use the CI Gradle settings
+        run: mkdir -p ~/.gradle && cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Unit tests
+        run: ./gradlew :app:testGithubDebugUnitTest --stacktrace
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-report
+          path: app/build/reports/tests
+          if-no-files-found: ignore
+          retention-days: 14
+
+  release:
+    name: Publish release
+    needs: [build, tests]
+    # A branch prerelease needs only the build; main needs the tests too.
+    if: >-
+      ${{ !cancelled() && !inputs.check_only && needs.build.result == 'success'
+      && (github.ref != 'refs/heads/main' || needs.tests.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: pixflow-apks
+          path: dist
+
+      # gh uploads every file to a draft first, so a half-finished release is never the latest.
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          SIGNER: ${{ needs.build.outputs.signer }}
+          KEY: ${{ needs.build.outputs.key }}
+          TESTS: ${{ needs.tests.result }}
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            channel=(--latest)
+          else
+            channel=(--prerelease --latest=false)
+          fi
+          {
+            echo "**Phone:** \`pixflow-arm64-v8a.apk\` (almost every phone from the last years). **Older 32-bit phones:** \`pixflow-armeabi-v7a.apk\`. **Not sure:** \`pixflow.apk\` works on all of them (Android 8+)."
+            echo
+            echo "**Install:** open this page on your phone, tap the \`.apk\` under Assets, then open the download and tap Install. New builds install over the old one and keep your settings."
+            echo
+            echo "Built from \`$GITHUB_REF_NAME\` at $GITHUB_SHA. Unit tests: $TESTS."
+            if [ "$KEY" = test ]; then
+              echo "Signed with the **public test key** in the repository, so only install builds from this page."
+            fi
+            echo "Signing certificate SHA-256: \`$SIGNER\`"
+            echo
+            echo "Based on [Flow](https://github.com/Flow-Tube/Flow) by A-EDev and contributors, GPL-3.0. The source is this tag."
+          } > notes.md
+          gh release create "v${VERSION}-build${GITHUB_RUN_NUMBER}" "${channel[@]}" \
+            --target "$GITHUB_SHA" \
+            --title "Pixflow $VERSION (build $GITHUB_RUN_NUMBER)" \
+            --notes-file notes.md \
+            dist/pixflow-arm64-v8a.apk dist/pixflow-armeabi-v7a.apk dist/pixflow.apk dist/checksums.txt

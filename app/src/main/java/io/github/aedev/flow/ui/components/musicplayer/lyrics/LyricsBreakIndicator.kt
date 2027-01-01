@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -83,10 +84,11 @@ internal fun IntervalIndicator(
             val step = DotSize.toPx() + DotGap.toPx()
             repeat(3) { i ->
                 val fill = (progress * 3f - i).coerceIn(0f, 1f)
-                drawCircle(
+                val side = 2f * radius * (0.8f + 0.25f * fill) * breath
+                drawRect(
                     color = color.copy(alpha = (0.22f + 0.78f * fill) * handOff),
-                    radius = radius * (0.8f + 0.25f * fill) * breath,
-                    center = Offset(radius + step * i, size.height / 2f),
+                    topLeft = Offset(radius + step * i - side / 2f, (size.height - side) / 2f),
+                    size = Size(side, side),
                 )
             }
         }

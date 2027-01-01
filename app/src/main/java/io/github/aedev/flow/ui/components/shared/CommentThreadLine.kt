@@ -75,7 +75,7 @@ internal fun Modifier.commentThreadLines(
                     lineTo(x, size.height)
                 }
             }
-        val stroke = Stroke(width = CommentThreadLineWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val stroke = Stroke(width = CommentThreadLineWidth.toPx(), cap = StrokeCap.Butt, join = StrokeJoin.Miter)
         val mirror = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
         onDrawBehind {
             scale(scaleX = mirror, scaleY = 1f) { drawPath(path, color, style = stroke) }
@@ -91,7 +91,7 @@ internal fun Modifier.commentThreadStem(color: Color): Modifier =
         val mirror = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
         onDrawBehind {
             scale(scaleX = mirror, scaleY = 1f) {
-                drawLine(color, start = Offset(x, top), end = Offset(x, size.height), strokeWidth = width, cap = StrokeCap.Round)
+                drawLine(color, start = Offset(x, top), end = Offset(x, size.height), strokeWidth = width, cap = StrokeCap.Butt)
             }
         }
     }

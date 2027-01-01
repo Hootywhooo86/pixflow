@@ -89,7 +89,7 @@ internal fun frameFileName(
             minutes > 0 -> "${minutes}m${pad(seconds)}s"
             else -> "${seconds}s"
         }
-    val named = "${title?.trim()?.ifEmpty { null } ?: "Flow"} $stamp"
+    val named = "${title?.trim()?.ifEmpty { null } ?: "Pixflow"} $stamp"
     val safe =
         named
             .replace(UNSAFE_FILE_NAME_CHARS, "_")

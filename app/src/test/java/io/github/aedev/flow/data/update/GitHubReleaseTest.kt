@@ -46,30 +46,30 @@ class GitHubReleaseTest {
 
     @Test
     fun `an auth build is never picked for github`() {
-        val assets = listOf(asset("flow-auth.apk"), asset("flow-auth-arm64-v8a.apk"), asset("flow.apk"))
+        val assets = listOf(asset("pixflow-auth.apk"), asset("pixflow-auth-arm64-v8a.apk"), asset("pixflow.apk"))
 
-        assertThat(selectApk(assets, listOf("arm64-v8a"))?.name).isEqualTo("flow.apk")
-        assertThat(selectApk(listOf(asset("flow-auth.apk")), listOf("arm64-v8a"))).isNull()
+        assertThat(selectApk(assets, listOf("arm64-v8a"))?.name).isEqualTo("pixflow.apk")
+        assertThat(selectApk(listOf(asset("pixflow-auth.apk")), listOf("arm64-v8a"))).isNull()
     }
 
     @Test
     fun `the auth build picks only auth apks`() {
-        val assets = splits + listOf(asset("flow.apk"), asset("flow-auth-armeabi-v7a.apk"), asset("flow-auth-arm64-v8a.apk"))
+        val assets = splits + listOf(asset("pixflow.apk"), asset("pixflow-auth-armeabi-v7a.apk"), asset("pixflow-auth-arm64-v8a.apk"))
 
-        assertThat(selectApk(assets, listOf("arm64-v8a"), "flow-auth")?.name).isEqualTo("flow-auth-arm64-v8a.apk")
-        assertThat(selectApk(assets, listOf("x86_64"), "flow-auth")).isNull()
-        assertThat(selectApk(splits + asset("flow.apk"), listOf("arm64-v8a"), "flow-auth")).isNull()
+        assertThat(selectApk(assets, listOf("arm64-v8a"), "pixflow-auth")?.name).isEqualTo("pixflow-auth-arm64-v8a.apk")
+        assertThat(selectApk(assets, listOf("x86_64"), "pixflow-auth")).isNull()
+        assertThat(selectApk(splits + asset("pixflow.apk"), listOf("arm64-v8a"), "pixflow-auth")).isNull()
     }
 
     @Test
     fun `the auth nightly picks only the auth nightly apk`() {
         val nightly =
-            GitHubRelease(tagName = "nightly", assets = listOf(asset("flow-nightly-1430.apk"), asset("flow-auth-nightly-1431.apk")))
+            GitHubRelease(tagName = "nightly", assets = listOf(asset("pixflow-nightly-1430.apk"), asset("pixflow-auth-nightly-1431.apk")))
 
         assertThat(
-            nightly.toNightlyReleaseIfNewer(currentRun = 1428, apkPrefix = "flow-auth")?.apk?.name,
-        ).isEqualTo("flow-auth-nightly-1431.apk")
-        assertThat(nightly.toNightlyReleaseIfNewer(currentRun = 1428)?.apk?.name).isEqualTo("flow-nightly-1430.apk")
+            nightly.toNightlyReleaseIfNewer(currentRun = 1428, apkPrefix = "pixflow-auth")?.apk?.name,
+        ).isEqualTo("pixflow-auth-nightly-1431.apk")
+        assertThat(nightly.toNightlyReleaseIfNewer(currentRun = 1428)?.apk?.name).isEqualTo("pixflow-nightly-1430.apk")
     }
 
     @Test

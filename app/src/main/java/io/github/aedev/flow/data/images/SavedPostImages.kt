@@ -21,7 +21,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "SavedPostImages"
-private const val FOLDER = "Flow/Posts"
+private const val FOLDER = "Pixflow/Posts"
 private const val NAME_SEPARATOR = " - "
 private const val MAX_CHANNEL_LENGTH = 40
 private const val FALLBACK_MIME_TYPE = "image/jpeg"
@@ -48,7 +48,7 @@ data class SavedPostImage(
 /** "Channel - postId-1", which also names the channel in the saved list and spots an image saved before. */
 internal fun postImageBaseName(source: PostImageSource): String {
     val channel =
-        DownloadNaming.sanitize(source.channelName, fallback = "Flow").take(MAX_CHANNEL_LENGTH).trimEnd {
+        DownloadNaming.sanitize(source.channelName, fallback = "Pixflow").take(MAX_CHANNEL_LENGTH).trimEnd {
             it.isHighSurrogate() ||
                 it == ' '
         }

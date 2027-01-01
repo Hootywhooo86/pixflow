@@ -31,10 +31,8 @@ class SettingsSearchResultActionTest {
     }
 
     @Test
-    fun `support and the update check clear the query`() {
-        assertThat(SettingsSearchResultAction.of(HomeIndex.support)).isEqualTo(SettingsSearchResultAction.OpenDonations)
+    fun `the update check clears the query`() {
         assertThat(SettingsSearchResultAction.of(HomeIndex.checkForUpdates)).isEqualTo(SettingsSearchResultAction.CheckForUpdates)
-        assertThat(SettingsSearchResultAction.OpenDonations.keepsQuery).isFalse()
         assertThat(SettingsSearchResultAction.CheckForUpdates.keepsQuery).isFalse()
     }
 }

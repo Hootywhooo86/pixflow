@@ -13,6 +13,8 @@ androidx.compose.material3.FilledTonalIconButton io.github.aedev.flow.ui.pixel.F
 androidx.compose.material3.OutlinedIconButton io.github.aedev.flow.ui.pixel.OutlinedIconButton
 androidx.compose.material3.IconToggleButton io.github.aedev.flow.ui.pixel.IconToggleButton
 androidx.compose.material3.FilledTonalIconToggleButton io.github.aedev.flow.ui.pixel.FilledTonalIconToggleButton
+androidx.compose.material3.FilledIconToggleButton io.github.aedev.flow.ui.pixel.FilledIconToggleButton
+androidx.compose.material3.SegmentedButton io.github.aedev.flow.ui.pixel.SegmentedButton
 androidx.compose.material3.ToggleButton io.github.aedev.flow.ui.pixel.ToggleButton
 androidx.compose.material3.FilledTonalToggleButton io.github.aedev.flow.ui.pixel.FilledTonalToggleButton
 androidx.compose.material3.OutlinedToggleButton io.github.aedev.flow.ui.pixel.OutlinedToggleButton

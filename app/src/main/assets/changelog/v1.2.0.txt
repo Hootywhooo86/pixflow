@@ -1,0 +1,21 @@
+PIXFLOW CHANGE LOG
+VERSION: 1.2.0
+DATE: 2027-01-01
+STATUS: stable
+
+NEW
+- Pinch the mini player to resize it
+- Fine scrubbing: slow down on the seek bar to land on the exact moment
+- Sound-only player for videos
+- Rewind live streams
+- Automatic downloads from the channels you choose
+- Bring in playlists from Spotify, LibreTube or a link
+- Podcasts and song credits in music
+- New looks for the music player and new lyrics animations
+- Fourteen new pixel app icons
+- Save a frame of a video to Pictures/Pixflow
+
+CHANGED
+- Video quality picks itself (Auto) unless you set one
+- Video volume is evened out by default
+- Dragging the seek bar starts from where the video is

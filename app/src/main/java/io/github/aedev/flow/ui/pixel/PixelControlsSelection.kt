@@ -46,6 +46,7 @@ import androidx.compose.material3.RadioButtonColors
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.SelectableChipElevation
+import androidx.compose.material3.SingleChoiceSegmentedButtonRowScope
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
@@ -76,6 +77,7 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import androidx.compose.material3.FilterChip as MaterialFilterChip
 import androidx.compose.material3.HorizontalFloatingToolbar as MaterialHorizontalFloatingToolbar
+import androidx.compose.material3.SegmentedButton as MaterialSegmentedButton
 import androidx.compose.material3.Slider as MaterialSlider
 
 private val StateLayerSize = 40.dp
@@ -585,4 +587,24 @@ fun HorizontalFloatingToolbar(
     expandedShadowElevation = expandedShadowElevation,
     collapsedShadowElevation = collapsedShadowElevation,
     content = content,
+)
+
+/** Material's segment with the notched corners of the other buttons. */
+@Composable
+fun SingleChoiceSegmentedButtonRowScope.SegmentedButton(
+    selected: Boolean,
+    onClick: () -> Unit,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: @Composable () -> Unit = {},
+    label: @Composable () -> Unit,
+) = MaterialSegmentedButton(
+    selected = selected,
+    onClick = onClick,
+    shape = shape.pixel(),
+    modifier = modifier,
+    enabled = enabled,
+    icon = icon,
+    label = label,
 )

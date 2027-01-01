@@ -21,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -38,6 +37,7 @@ import androidx.compose.ui.util.unpackFloat2
 import io.github.aedev.flow.data.local.NavBarLabels
 import io.github.aedev.flow.ui.pixel.CircleShape
 import io.github.aedev.flow.ui.pixel.Icon
+import io.github.aedev.flow.ui.pixel.drawNotchedRect
 
 // Material's short navigation bar item with the icon on top.
 private val IndicatorWidth: Dp = 56.dp
@@ -144,12 +144,7 @@ internal fun FlowNavigationBarRow(
                     val height = restHeight * indicator.heightScale
                     val centred = (size.height - restHeight) / 2f
                     val top = centred + (ItemVerticalPadding.toPx() - centred) * towardLabelled.value + (restHeight - height) / 2f
-                    drawRoundRect(
-                        color = indicatorColor,
-                        topLeft = Offset(start, top),
-                        size = Size(end - start, height),
-                        cornerRadius = CornerRadius(height / 2f),
-                    )
+                    drawNotchedRect(indicatorColor, topLeft = Offset(start, top), size = Size(end - start, height))
                 }.then(scrubModifier),
     ) { measurables, constraints ->
         val slotWidth = constraints.maxWidth / count.coerceAtLeast(1)

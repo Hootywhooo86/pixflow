@@ -153,5 +153,5 @@ private fun LoveEntry.asEntry() =
 
 private const val TOO_MANY_REQUESTS = 429
 private const val SERVER_ERROR = 500
-private const val CONNECTOR_LABEL = "Flow"
+private const val CONNECTOR_LABEL = "Pixflow"
 private const val WATCH_URL = "https://music.youtube.com/watch?v="

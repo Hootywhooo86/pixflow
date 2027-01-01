@@ -136,6 +136,12 @@ class FamilySyncTest {
             notes[name] = value
         }
 
+        override suspend fun forKeys(
+            link: String,
+            collection: String,
+            keys: List<String>,
+        ) = forCollection(link, collection).filter { it.recordKey in keys }
+
         override suspend fun forCollection(
             link: String,
             collection: String,

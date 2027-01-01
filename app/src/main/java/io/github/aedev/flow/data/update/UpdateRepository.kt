@@ -3,10 +3,6 @@ package io.github.aedev.flow.data.update
 import android.os.Build
 import io.github.aedev.flow.BuildConfig
 import io.github.aedev.flow.data.local.LocalDataManager
-import java.io.IOException
-import java.util.concurrent.TimeUnit
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +14,10 @@ import kotlinx.coroutines.withContext
 import okhttp3.CacheControl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
 
 private const val STABLE_RELEASE_API = "https://api.github.com/repos/Hootywhooo86/pixflow/releases/latest"
 private const val NIGHTLY_RELEASE_API = "https://api.github.com/repos/Hootywhooo86/pixflow/releases/tags/nightly"

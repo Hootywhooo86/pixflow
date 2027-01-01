@@ -43,8 +43,6 @@ import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.utils.DateContext
 import io.github.aedev.flow.utils.NetworkState
 import io.github.aedev.flow.utils.formatDuration
-import java.text.NumberFormat
-import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -53,6 +51,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import javax.inject.Inject
 
 /** What the Details page knows about an item before anything is fetched. */
 data class MediaDetailsSubject(

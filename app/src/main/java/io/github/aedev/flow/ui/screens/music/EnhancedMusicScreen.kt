@@ -58,9 +58,9 @@ import io.github.aedev.flow.ui.components.shared.MusicScreenShimmerLoading
 import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.ui.pixel.IconButton
 import io.github.aedev.flow.ui.utils.reachUnderStatusBar
-import java.util.Random
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
+import java.util.Random
 
 private val FeedBottomClearance = 96.dp
 

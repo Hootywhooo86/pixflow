@@ -47,7 +47,7 @@ class WebhookClientTest {
         assertThat(song.obj("processed").text("track")).isEqualTo("Song")
         val metadata = song.obj("metadata")
         assertThat(metadata.getValue("startTimestamp").jsonPrimitive.long).isEqualTo(1_700_000_000)
-        assertThat(song.text("connectorLabel")).isEqualTo("Flow")
+        assertThat(song.text("connectorLabel")).isEqualTo("Pixflow")
     }
 
     @Test

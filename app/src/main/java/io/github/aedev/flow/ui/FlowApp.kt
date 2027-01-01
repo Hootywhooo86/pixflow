@@ -86,8 +86,8 @@ import io.github.aedev.flow.ui.theme.ThemeMode
 import io.github.aedev.flow.ui.theme.ThemeVariant
 import io.github.aedev.flow.ui.utils.rememberPowerSaveMode
 import io.github.aedev.flow.ui.utils.rememberTouchExplorationEnabled
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
+import kotlin.math.roundToInt
 
 @UnstableApi
 @Composable

@@ -66,18 +66,23 @@ internal class QuestViewModel
         history: ViewHistory,
     ) : ViewModel() {
         val state =
-            combine(store.days, playlists.getVideoPlaylistsWithCount(), history.getVideoWatchProgress()) { days, lists, progress ->
+            combine(store.days, playlists.getVideoPlaylistsWithCount(), history.invalidations()) { days, lists, _ ->
                 val today = LocalDate.now()
-                val cleared = progress.filter { it.duration > 0 && it.position >= it.duration * CLEARED }.map { it.videoId }.toSet()
                 QuestState(
                     score = questScore(days, today),
                     week = (6L downTo 0L).map { days["${today.minusDays(it)}"]?.counts == true },
                     levels =
                         lists.filter { it.videoCount > 0 }.map {
+                            val stages = playlists.getVideoIdsInPlaylist(it.playlist.id)
+                            val cleared =
+                                history
+                                    .readProgressRows(stages)
+                                    .filter { row -> row.duration > 0 && row.position >= row.duration * CLEARED }
+                                    .mapTo(HashSet()) { row -> row.videoId }
                             QuestLevel(
                                 it.playlist.id,
                                 it.playlist.name,
-                                playlists.getVideoIdsInPlaylist(it.playlist.id).count(cleared::contains),
+                                stages.count(cleared::contains),
                                 it.videoCount,
                             )
                         },

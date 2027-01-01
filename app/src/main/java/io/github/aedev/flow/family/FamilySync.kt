@@ -14,6 +14,7 @@ import io.github.aedev.flow.sync.identity.Hlc
 import io.github.aedev.flow.sync.protocol.CollectionWire
 import io.github.aedev.flow.sync.protocol.SyncCollection
 import io.github.aedev.flow.sync.protocol.SyncSerialization
+import io.github.aedev.flow.sync.protocol.asPages
 import io.github.aedev.flow.sync2.changes.IncomingBatch
 import io.github.aedev.flow.sync2.changes.applyBatches
 import io.github.aedev.flow.sync2.changes.markSent
@@ -130,7 +131,7 @@ internal class FamilySync internal constructor(
                     link,
                     batches,
                     System.currentTimeMillis(),
-                    { names -> device.export().filterKeys(names::contains) },
+                    { keys -> device.export().filterKeys { it in keys } },
                     device::merge,
                 )
             } catch (e: IllegalArgumentException) {
@@ -143,8 +144,11 @@ internal class FamilySync internal constructor(
 
         val days = device.mergeDays(theirDays)
         val own = device.export()
-        val outgoing = outgoingBatches(sent, own, "", link, System.currentTimeMillis())
-        val changed = outgoing.batches.groupBy({ it.collection }, { parseBatch(it.content).lines }).mapValues { it.value.flatten().toSet() }
+        val changed = HashMap<String, MutableSet<String>>()
+        val outgoing =
+            outgoingBatches(sent, own.asPages(), "", link, System.currentTimeMillis()) { batch ->
+                changed.getOrPut(batch.collection) { HashSet() } += parseBatch(batch.content).lines
+            }
         val next = FAMILY_COLLECTIONS.associateWith { combined(it, account[it].orEmpty(), own[it]?.lines.orEmpty(), changed[it].orEmpty()) }
 
         if (days != theirDays ||

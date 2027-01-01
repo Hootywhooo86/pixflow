@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.Button as MaterialButton
 import androidx.compose.material3.FilledIconButton as MaterialFilledIconButton
+import androidx.compose.material3.FilledIconToggleButton as MaterialFilledIconToggleButton
 import androidx.compose.material3.FilledTonalButton as MaterialFilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton as MaterialFilledTonalIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton as MaterialFilledTonalIconToggleButton
@@ -474,6 +475,56 @@ fun IconToggleButton(
     interactionSource = interactionSource,
     content = content,
 )
+
+@Composable
+fun FilledIconToggleButton(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = CircleShape,
+    colors: IconToggleButtonColors = IconButtonDefaults.filledIconToggleButtonColors(),
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable () -> Unit,
+) {
+    val container = if (checked) colors.checkedContainerColor else colors.containerColor
+    WithButtonFace(modifier, container, enabled, interactionSource) { face, source, unwrapped ->
+        MaterialFilledIconToggleButton(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            shape = shape.pixel(),
+            modifier = face,
+            enabled = enabled,
+            colors = colors,
+            interactionSource = source,
+        ) { unwrapped(content) }
+    }
+}
+
+@Composable
+fun FilledIconToggleButton(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    shapes: IconToggleButtonShapes,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: IconToggleButtonColors = IconButtonDefaults.filledIconToggleButtonColors(),
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable () -> Unit,
+) {
+    val container = if (checked) colors.checkedContainerColor else colors.containerColor
+    WithButtonFace(modifier, container, enabled, interactionSource) { face, source, unwrapped ->
+        MaterialFilledIconToggleButton(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            shapes = shapes.pixel(),
+            modifier = face,
+            enabled = enabled,
+            colors = colors,
+            interactionSource = source,
+        ) { unwrapped(content) }
+    }
+}
 
 @Composable
 fun FilledTonalIconToggleButton(

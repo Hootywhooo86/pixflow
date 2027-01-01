@@ -49,9 +49,9 @@ import io.github.aedev.flow.ui.screens.player.state.PlayerSheet
 import io.github.aedev.flow.ui.screens.player.state.effectiveResizeMode
 import io.github.aedev.flow.ui.screens.player.state.pictureSizeOf
 import io.github.aedev.flow.ui.screens.player.state.toResizeMode
-import kotlin.math.abs
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
+import kotlin.math.abs
 
 /**
  * The player's video slot: the surface itself, the gesture and zoom transforms wrapped around it,

@@ -9,7 +9,6 @@ a merge. Run it again after changing a colour or the grid:
 
 The preview needs Pillow.
 """
-import shutil
 import sys
 from pathlib import Path
 
@@ -34,6 +33,20 @@ VARIANTS = {
     "mint": ("#C9F5DF", "#AEE8CB", "#2BBB80", "#E3FFE9", "#053B2B", ORANGE, PURPLE),
     "sunny": ("#FFD166", "#FFC03D", "#F2542D", "#FFE9C2", "#5E1206", PURPLE, WHITE),
     "night": (NAVY, "#1F1F3D", PURPLE, "#F4ECFF", "#2C1470", ORANGE, RED),
+    "clapper": ("#FFF1DC", "#F5DDBA", "#E8352F", "#FFE3C2", "#4A0717", NAVY, ORANGE),
+    "clapper_dark": ("#17171F", "#26262F", "#4A4A5C", "#E9E9F2", "#0B0B12", RED, WHITE),
+    "neon": ("#0A0420", "#1E0E4A", "#FF2FA0", "#FFD1F0", "#3D0560", "#2DE2FF", "#F9F871"),
+    "aurora": ("#06122B", "#0F2A4A", "#20C9A6", "#D6FFF0", "#1B1464", "#8A62FF", "#7CF5C4"),
+    "mallow": ("#FFE3EF", "#FFCFE2", "#FF8FB8", "#FFF5FA", "#8A2452", "#7EC8F2", WHITE),
+    "wafer": ("#F8E2C0", "#EDCD9E", "#D08A45", "#FFF0D2", "#5A2A0C", RED, "#8A4B20"),
+    "baklava": ("#2F5D3A", "#3E7349", "#E0A02E", "#FFF1B8", "#6B3405", "#B7E36B", WHITE),
+    "gummy": ("#D8FFC9", "#BDF5A8", "#E5173F", "#FFC4CC", "#56000F", "#35B34A", "#FFB000"),
+    "donut": ("#FFD9E8", "#FFC2DA", "#C17936", "#FFE7C4", "#4F2408", "#FF5FA2", "#4FB8A8"),
+    "cane": ("#1F6B3A", "#2B8049", "#F2F2F7", WHITE, "#A3152B", "#FF4D5E", WHITE),
+    "telly": ("#F2A541", "#E6932B", "#3E7C8C", "#DDF6F2", "#10303D", "#FFF1C9", RED),
+    "mixtape": ("#4B2E83", "#5D3D9C", "#F2C94C", "#FFF8D6", "#6B3A05", "#2DE2C4", RED),
+    "bauhaus": ("#F3E9D2", "#E4D6B6", "#1F4FA3", "#D5E4FF", "#0A1C4A", "#E23A2E", "#F2B705"),
+    "tide": ("#FF9F6B", "#FFB27F", "#1B5C9E", "#CFEBFF", "#0B1F44", "#FFE08A", WHITE),
 }
 
 # Every launcher alias's mipmap, and the variant it shows. No alias may be dropped (AppIcons.kt).
@@ -57,6 +70,11 @@ MIPMAPS = {
     "ic_launcher_expressive_pill": "red",
 }
 
+# Flow's art icons are its letter drawn fourteen ways; here each is the block in those colours. They have no round twin.
+ART = ("clapper", "clapper_dark", "neon", "aurora", "mallow", "wafer", "baklava",
+       "gummy", "donut", "cane", "telly", "mixtape", "bauhaus", "tide")
+MIPMAPS.update({f"ic_launcher_{name}": name for name in ART})
+
 # Drawables of Flow's that the app also reads directly, and the variant that replaces them.
 FOREGROUNDS = {
     "ic_launcher_foreground": "red",
@@ -69,6 +87,7 @@ FOREGROUNDS = {
     "splash_icon_ghost_inset": "ghost",
     **{f"splash_icon_expressive_{k}": MIPMAPS[f"ic_launcher_expressive_{k}"]
        for k in ("scallop", "segmented", "play", "sky", "mint", "cookie", "oval", "pill")},
+    **{f"splash_icon_{name}": name for name in ART},
 }
 
 LETTERS = {
@@ -265,7 +284,10 @@ def foreground(variant):
 
 
 def generate():
-    shutil.rmtree(RES, ignore_errors=True)
+    # Only what this script drew before: the widget and control art beside it is drawn by hand.
+    for old in RES.rglob("*.xml"):
+        if "scripts/pixel/make_icons.py" in old.read_text():
+            old.unlink()
     for name in sorted(set(MIPMAPS.values())):
         background, speck = VARIANTS[name][:2]
         write("drawable", f"pix_icon_bg_{name}", vector(
@@ -274,7 +296,7 @@ def generate():
     silhouette = block_cells() - play_cells()
     write("drawable", "pix_icon_monochrome", vector([path(WHITE, silhouette | star(38, -7, 3) | star(15, 43, 2), UNIT, LEFT * UNIT, TOP * UNIT)], (108, 108), (108, 108)))
     for mipmap, name in MIPMAPS.items():
-        for suffix in ("", "_round"):
+        for suffix in ("",) if name in ART else ("", "_round"):
             write("mipmap-anydpi-v26", mipmap + suffix, (
                 '<?xml version="1.0" encoding="utf-8"?>\n'
                 "<!-- Drawn by scripts/pixel/make_icons.py. -->\n"
@@ -343,17 +365,17 @@ def preview(target):
         return shown
 
     names = list(VARIANTS)
-    sheet = Image.new("RGBA", (2300, 1330), "#8A8AA0")
+    sheet = Image.new("RGBA", (2300, 1540), "#8A8AA0")
     for spot, (circle, side) in enumerate(((True, 512), (False, 512), (True, 144), (True, 96), (True, 48))):
         art = icon("red", circle).resize((side, side), Image.LANCZOS)
         sheet.paste(art, (10 + [0, 530, 1060, 1230, 1350][spot], 10), art)
     for i, name in enumerate(names):
         art = icon(name, False).resize((195, 195), Image.LANCZOS)
-        sheet.paste(art, (10 + i * 207, 540), art)
+        sheet.paste(art, (10 + i % 11 * 207, 540 + i // 11 * 207), art)
     x = 10
     for art in (draw("tv_banner", 540, "drawable-xhdpi"), draw("ic_notification_logo", 200), draw("ic_launcher_dynamic_foreground", 324),
                 draw("pix_icon_monochrome", 324), draw("ic_flow_badge_shape", 150)):
-        sheet.paste(art, (x, 760), art)
+        sheet.paste(art, (x, 1170), art)
         x += art.width + 20
     sheet.save(target)
 

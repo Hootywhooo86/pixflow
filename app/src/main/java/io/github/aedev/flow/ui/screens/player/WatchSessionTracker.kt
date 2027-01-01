@@ -18,11 +18,11 @@ import io.github.aedev.flow.family.FamilyActivity
 import io.github.aedev.flow.player.PlayerRelatedVideosPolicy
 import io.github.aedev.flow.player.state.PlaybackCompletion
 import io.github.aedev.flow.utils.ThumbnailUrlResolver
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 
 /** Below this, an abandoned view is navigation noise rather than a deliberate skip. */
 private const val MIN_SKIP_SIGNAL_POSITION_MS = 10_000L

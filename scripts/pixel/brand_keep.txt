@@ -28,3 +28,4 @@ say ai_list_source_reset = Use the built-in one
 say about_website_address = github.com/Hootywhooo86/pixflow
 say about_reddit_subtitle = Pixflow
 say about_creator_name = Pixflow
+say newpipe_extractor_credit = Where the YouTube extraction began

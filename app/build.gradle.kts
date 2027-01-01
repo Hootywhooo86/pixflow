@@ -544,7 +544,12 @@ abstract class PixflowBrandStrings : DefaultTask() {
     @TaskAction
     fun write() {
         val rules =
-            keepList.get().asFile.readLines().map(String::trim).filter { it.isNotEmpty() && !it.startsWith("#") }
+            keepList
+                .get()
+                .asFile
+                .readLines()
+                .map(String::trim)
+                .filter { it.isNotEmpty() && !it.startsWith("#") }
                 .associate { line -> line.substringAfter(' ').substringBefore('=').trim() to line }
         val target = output.get().asFile.apply { deleteRecursively() }
         val entry = Regex("""<(string|plurals|string-array)\b[^>]*\bname="([^"]+)"[^>]*>.*?</\1>""", RegexOption.DOT_MATCHES_ALL)
@@ -583,6 +588,8 @@ abstract class PixflowBrandStrings : DefaultTask() {
 }
 
 androidComponents {
+    // Flow's signed-in flavour is a second app of Flow's; Pixflow does not build it.
+    beforeVariants(selector().withFlavor("version" to "auth")) { it.enable = false }
     onVariants { variant ->
         val brand =
             tasks.register<PixflowBrandStrings>("brand${variant.name.replaceFirstChar(Char::uppercase)}Strings") {

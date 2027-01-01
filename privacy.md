@@ -41,9 +41,11 @@ requested, and whether the app still works without it.
 | `MANAGE_EXTERNAL_STORAGE` | special access | Saving downloads to a user-chosen public folder | No |
 | `SYSTEM_ALERT_WINDOW` | special access | Fallback popup player where the ROM has no working PiP | No |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | special access | Keeping background alerts and playback alive on aggressive OEMs | No |
+| `RUN_USER_INITIATED_JOBS` | install-time, API 34+ | Downloads that keep going in the background | No |
 | `DOWNLOAD_WITHOUT_NOTIFICATION` | install-time | Legacy, no longer used, scheduled for removal | No |
 | `RECEIVE_BOOT_COMPLETED` | install-time, from library | Added by `androidx.work`, reschedules background jobs after reboot | Library |
 | `REQUEST_INSTALL_PACKAGES` | install-time, from library | `github` flavor only, in-app updater | Library |
+| `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | install-time | `github` flavor only, lets the in-app updater finish an update without asking twice | No |
 | `<package>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | signature | Added by `androidx.core`, the app's own signature-level permission | Library |
 
 Everything marked "No" is optional. The app degrades to the feature being unavailable rather than
@@ -135,7 +137,8 @@ playback stops.
 onward to run the Media3 playback service that owns the media session and the media notification.
 
 `FOREGROUND_SERVICE_DATA_SYNC` covers the two non-playback services: the download service, so long
-downloads are not killed when the app is backgrounded, and the Device Sync transfer service, so a
+downloads are not killed when the app is backgrounded (on Android 14 and later as a user-initiated job,
+which is what `RUN_USER_INITIATED_JOBS` allows), and the Device Sync transfer service, so a
 LAN transfer survives the screen going off. Both run only while that work is actually in progress.
 
 `POST_NOTIFICATIONS` covers the media notification with playback controls, download progress and
@@ -227,6 +230,11 @@ proxy or relay in between.
   `lyrics-api.boidu.dev`, `lyrics.paxsenix.org`, the `lyricsplus` mirrors,
   `lyrics-api.binimum.org`, `amp-api.music.apple.com`, `beta.music.apple.com`, `lrc.red`,
   `unison.boidu.dev`.
+- `lyrics.limusic.app`: another lyrics provider, which receives only the YouTube video id of the song.
+- `labs.api.listenbrainz.org` and `musicbrainz.org`: similar artists and songs, only while that setting is on.
+  They receive song and artist names and MusicBrainz ids.
+- An Invidious or Piped server the user enters, only when one is set. It receives the id of each video
+  that is asked from it.
 - `artwork.boidu.dev` and `itunes.apple.com`: animated album covers, only if the user turns them on.
   They receive the song's title, artist, album and length, and the chosen region.
 - `amp.shazam.com`: song recognition, only on an explicit user request, and it receives an audio

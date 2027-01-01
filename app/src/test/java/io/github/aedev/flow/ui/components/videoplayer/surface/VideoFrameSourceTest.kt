@@ -14,8 +14,8 @@ class VideoFrameSourceTest {
     @Test
     fun `the file name keeps every script and drops characters file systems refuse`() {
         assertThat(frameFileName("Мои: видео/1", 0L)).isEqualTo("Мои_ видео_1 0s.png")
-        assertThat(frameFileName(null, -5L)).isEqualTo("Flow 0s.png")
-        assertThat(frameFileName("  ", 0L)).isEqualTo("Flow 0s.png")
+        assertThat(frameFileName(null, -5L)).isEqualTo("Pixflow 0s.png")
+        assertThat(frameFileName("  ", 0L)).isEqualTo("Pixflow 0s.png")
     }
 
     @Test

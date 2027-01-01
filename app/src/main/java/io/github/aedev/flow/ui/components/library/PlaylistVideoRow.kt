@@ -12,19 +12,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.local.PlaylistSwipeAction
 import io.github.aedev.flow.data.local.PlaylistSwipes
 import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.ui.components.shared.MediaRow
-import io.github.aedev.flow.ui.components.shared.MediaThumbnail
 import io.github.aedev.flow.ui.components.shared.MediaThumbnailDefaults
-import io.github.aedev.flow.ui.components.shared.ReorderHandle
-import io.github.aedev.flow.ui.components.shared.card.LocalVideoCardPreferences
+import io.github.aedev.flow.ui.components.shared.ReorderHandleCell
+import io.github.aedev.flow.ui.components.shared.card.VideoCardThumbnail
+import io.github.aedev.flow.ui.components.shared.card.rememberVideoCardState
 import io.github.aedev.flow.ui.components.shared.quickactions.VideoQuickActionsBottomSheet
 import io.github.aedev.flow.ui.components.shared.videoMetadataLine
 import io.github.aedev.flow.ui.pixel.Checkbox
+import io.github.aedev.flow.ui.theme.cardTitle
 import io.github.aedev.flow.utils.formatYouTubeRelativeTime
 
 /**
@@ -42,9 +44,13 @@ internal fun PlaylistVideoRow(
     showAddedDate: Boolean,
     isWatchLater: Boolean,
     onRemove: () -> Unit,
+    titleUnavailable: Boolean = false,
     isLikes: Boolean = false,
     onMoveToTop: (() -> Unit)? = null,
     onMoveToBottom: (() -> Unit)? = null,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
+    positionLabel: String? = null,
     swipes: PlaylistSwipes = PlaylistSwipes(),
     swipeEnabled: Boolean = false,
     onClick: () -> Unit,
@@ -71,6 +77,8 @@ internal fun PlaylistVideoRow(
     }
     val moveToTopLabel = stringResource(R.string.playlist_move_to_top)
     val moveToBottomLabel = stringResource(R.string.playlist_move_to_bottom)
+    val moveUpLabel = stringResource(R.string.move_up)
+    val moveDownLabel = stringResource(R.string.move_down)
 
     PlaylistVideoSwipeBox(
         swipes = swipes,
@@ -81,6 +89,7 @@ internal fun PlaylistVideoRow(
     ) {
         PlaylistVideoRowContent(
             video = video,
+            titleUnavailable = titleUnavailable && video.title.isEmpty(),
             isSelected = isSelected,
             inSelectionMode = inSelectionMode,
             dragHandleModifier = dragHandleModifier,
@@ -93,8 +102,11 @@ internal fun PlaylistVideoRow(
             modifier =
                 Modifier.semantics {
                     if (!inSelectionMode) {
+                        positionLabel?.let { stateDescription = it }
                         customActions =
                             listOfNotNull(
+                                onMoveUp?.let { moveUpLabel to it },
+                                onMoveDown?.let { moveDownLabel to it },
                                 onMoveToTop?.let { moveToTopLabel to it },
                                 onMoveToBottom?.let { moveToBottomLabel to it },
                                 onRemoveHere?.let { removeLabel to it },
@@ -112,6 +124,7 @@ internal fun PlaylistVideoRow(
     if (showQuickActions) {
         VideoQuickActionsBottomSheet(
             video = video,
+            title = rememberVideoCardState(video).title,
             onRemoveFromCollection = onRemoveHere,
             removeFromCollectionLabel = removeLabel.takeIf { canModify },
             onMoveToTop = onMoveToTop,
@@ -124,6 +137,7 @@ internal fun PlaylistVideoRow(
 @Composable
 private fun PlaylistVideoRowContent(
     video: Video,
+    titleUnavailable: Boolean,
     isSelected: Boolean,
     inSelectionMode: Boolean,
     dragHandleModifier: Modifier,
@@ -135,11 +149,14 @@ private fun PlaylistVideoRowContent(
     thumbnailWidth: Dp,
     modifier: Modifier = Modifier,
 ) {
+    val state = rememberVideoCardState(video)
     MediaRow(
-        title = video.title,
+        title = if (titleUnavailable) stringResource(R.string.video_title_unavailable) else state.title,
         modifier = modifier,
-        subtitle = video.channelName,
-        supporting = video.playlistMetadataLine(showAddedDate, isLikes),
+        titleStyle = MaterialTheme.typography.cardTitle,
+        titlePending = video.title.isEmpty() && !titleUnavailable,
+        subtitle = if (titleUnavailable) video.id else video.channelName,
+        supporting = video.playlistMetadataLine(showAddedDate, isLikes).takeUnless { titleUnavailable && !showAddedDate },
         supportingColor =
             if (video.viewCount < 0L && !showAddedDate) {
                 MaterialTheme.colorScheme.primary
@@ -156,7 +173,7 @@ private fun PlaylistVideoRowContent(
                 }
 
                 showDragHandle -> {
-                    { ReorderHandle(modifier = dragHandleModifier) }
+                    { ReorderHandleCell(dragModifier = dragHandleModifier) }
                 }
 
                 else -> {
@@ -164,11 +181,10 @@ private fun PlaylistVideoRowContent(
                 }
             },
     ) {
-        MediaThumbnail(
-            videoId = video.id,
-            thumbnailUrl = video.thumbnailUrl,
-            durationSeconds = video.duration,
-            showWatchProgress = LocalVideoCardPreferences.current.showWatchProgress,
+        VideoCardThumbnail(
+            state = state,
+            isUpcoming = false,
+            shape = MaterialTheme.shapes.small,
             width = thumbnailWidth,
         )
     }

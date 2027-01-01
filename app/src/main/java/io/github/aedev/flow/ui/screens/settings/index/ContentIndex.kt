@@ -1,12 +1,21 @@
 package io.github.aedev.flow.ui.screens.settings.index
 
 import io.github.aedev.flow.R
+import io.github.aedev.flow.ui.components.settings.SettingAvailability
 import io.github.aedev.flow.ui.components.settings.SettingEntry
 import io.github.aedev.flow.ui.components.settings.SettingsDestination
 
 internal object ContentIndex {
     private val page = SettingsDestination.CONTENT
 
+    val hideMembersOnly =
+        SettingEntry(
+            key = "content.everywhere.hide_members_only",
+            title = R.string.content_settings_hide_members_only_title,
+            summary = R.string.content_settings_hide_members_only_subtitle,
+            section = R.string.settings_section_everywhere,
+            destination = page,
+        )
     val homeFeed =
         SettingEntry(
             key = "content.home.feed",
@@ -22,6 +31,15 @@ internal object ContentIndex {
             summary = R.string.content_settings_home_reselect_refresh_subtitle,
             section = R.string.settings_section_home,
             destination = page,
+        )
+    val feedAutoplay =
+        SettingEntry(
+            key = "content.home.feed_autoplay",
+            title = R.string.content_settings_feed_autoplay_title,
+            keywords = R.string.content_settings_feed_autoplay_keywords,
+            section = R.string.settings_section_home,
+            destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val homeChips =
         SettingEntry(
@@ -120,6 +138,14 @@ internal object ContentIndex {
             section = R.string.settings_section_subscriptions,
             destination = page,
         )
+    val subsGroups =
+        SettingEntry(
+            key = "content.subs.groups",
+            title = R.string.content_settings_subs_groups_title,
+            summary = R.string.content_settings_subs_groups_subtitle,
+            section = R.string.settings_section_subscriptions,
+            destination = page,
+        )
     val subsAllChip =
         SettingEntry(
             key = "content.subs.all_chip",
@@ -169,12 +195,37 @@ internal object ContentIndex {
             section = R.string.settings_section_subscriptions,
             destination = page,
         )
+    val subsRefreshWhenOpened =
+        SettingEntry(
+            key = "content.subs.refresh_when_opened",
+            title = R.string.content_settings_subs_refresh_when_opened_title,
+            summary = R.string.content_settings_subs_refresh_when_opened_subtitle,
+            section = R.string.settings_section_subscriptions,
+            destination = page,
+        )
     val subsCheckedCount =
         SettingEntry(
             key = "content.subs.checked_count",
             title = R.string.content_settings_subs_show_checked_count_title,
             summary = R.string.content_settings_subs_show_checked_count_subtitle,
             section = R.string.settings_section_subscriptions,
+            destination = page,
+        )
+    val subsSearchGlobal =
+        SettingEntry(
+            key = "content.subs.search_global",
+            title = R.string.content_settings_subs_search_global_title,
+            summary = R.string.content_settings_subs_search_global_subtitle,
+            section = R.string.settings_section_subscriptions,
+            destination = page,
+            availability = SettingAvailability.NotOnTv,
+        )
+    val channelVideosTab =
+        SettingEntry(
+            key = "content.channels.videos_tab",
+            title = R.string.content_settings_channel_videos_tab_title,
+            summary = R.string.content_settings_channel_videos_tab_subtitle,
+            section = R.string.settings_section_channels,
             destination = page,
         )
     val shortsContent =
@@ -190,6 +241,14 @@ internal object ContentIndex {
             key = "content.shorts.channel_tab",
             title = R.string.content_settings_channel_shorts_tab_title,
             summary = R.string.content_settings_channel_shorts_tab_subtitle,
+            section = R.string.content_settings_header_shorts,
+            destination = page,
+        )
+    val searchShorts =
+        SettingEntry(
+            key = "content.shorts.search_chip",
+            title = R.string.content_settings_search_shorts_title,
+            summary = R.string.content_settings_search_shorts_subtitle,
             section = R.string.content_settings_header_shorts,
             destination = page,
         )
@@ -285,11 +344,47 @@ internal object ContentIndex {
             section = R.string.settings_section_links,
             destination = page,
         )
+    val searchKeyboard =
+        SettingEntry(
+            key = "content.search.keyboard",
+            title = R.string.content_settings_search_keyboard_title,
+            summary = R.string.content_settings_search_keyboard_subtitle,
+            section = R.string.search,
+            destination = page,
+            availability = SettingAvailability.NotOnTv,
+        )
+    val exploreStart =
+        SettingEntry(
+            key = "content.explore.start",
+            title = R.string.content_settings_explore_start_title,
+            summary = R.string.content_settings_explore_start_subtitle,
+            section = R.string.nav_explore,
+            destination = page,
+            availability = SettingAvailability.NotOnTv,
+        )
+
+    // The two source rows exist only in a build that offers the account's feeds, so they stay out of search.
+    val homeSource =
+        SettingEntry(
+            key = "content.home.source",
+            title = R.string.content_settings_home_source_title,
+            section = R.string.settings_section_home,
+            destination = page,
+        )
+    val musicHomeSource =
+        SettingEntry(
+            key = "content.music.source",
+            title = R.string.content_settings_music_home_source_title,
+            section = R.string.screen_title_music,
+            destination = page,
+        )
 
     val all =
         listOf(
+            hideMembersOnly,
             homeFeed,
             refreshOnReselect,
+            feedAutoplay,
             homeChips,
             homeNewVideosButton,
             continueWatching,
@@ -303,14 +398,19 @@ internal object ContentIndex {
             subsUpcoming,
             subsCollaborations,
             subsPostsChip,
+            subsGroups,
             subsAllChip,
             subsUngrouped,
             hideWatchedSubs,
             hideUnplayableSubs,
             subsRefreshOnStartup,
+            subsRefreshWhenOpened,
             subsCheckedCount,
+            subsSearchGlobal,
+            channelVideosTab,
             shortsContent,
             channelShortsTab,
+            searchShorts,
             hideWatchedShorts,
             removeWatchedWatchLater,
             hideWatchedSuggestions,
@@ -322,5 +422,7 @@ internal object ContentIndex {
             shareWithoutText,
             openLinks,
             sharedLinks,
+            searchKeyboard,
+            exploreStart,
         )
 }

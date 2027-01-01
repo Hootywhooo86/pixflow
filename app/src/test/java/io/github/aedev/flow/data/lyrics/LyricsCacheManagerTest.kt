@@ -30,6 +30,31 @@ class LyricsCacheManagerTest {
         }
 
     @Test
+    fun `saved lyrics keep the name of their source`() =
+        runTest {
+            LyricsCacheManager.saveLyrics(context, "v", found, "LrcLib")
+            assertThat(LyricsCacheManager.savedSource(context, "v")).isEqualTo("LrcLib")
+
+            LyricsCacheManager.saveManualLyrics(context, "v", picked, "Paxsenix")
+            assertThat(LyricsCacheManager.savedSource(context, "v")).isEqualTo("Paxsenix")
+
+            LyricsCacheManager.saveLyrics(context, "v", found, "YouTube")
+            assertThat(LyricsCacheManager.savedSource(context, "v")).isEqualTo("Paxsenix")
+        }
+
+    @Test
+    fun `lyrics without a named source do not keep the last one`() =
+        runTest {
+            LyricsCacheManager.saveLyrics(context, "v", found, "LrcLib")
+            LyricsCacheManager.saveLyrics(context, "v", picked)
+            assertThat(LyricsCacheManager.savedSource(context, "v")).isNull()
+
+            LyricsCacheManager.saveLyrics(context, "w", found, "LrcLib")
+            LyricsCacheManager.evictLyrics(context, "w")
+            assertThat(LyricsCacheManager.savedSource(context, "w")).isNull()
+        }
+
+    @Test
     fun `clearing the mark lets a provider save again`() =
         runTest {
             LyricsCacheManager.saveManualLyrics(context, "v", picked)
@@ -101,6 +126,28 @@ class LyricsCacheManagerTest {
             LyricsCacheManager.recheckUnverifiedOnce(context) { false }
 
             assertThat(LyricsCacheManager.upgradeIsDue(context, "later")).isFalse()
+        }
+
+    @Test
+    fun `the word-synced pass looks again at word-synced copies only, once`() =
+        runTest {
+            val wordSynced = listOf(LyricsEntry(1L, "Sur real", listOf(WordTimestamp("Sur", 1L, 2L), WordTimestamp("real", 2L, 3L))))
+            LyricsCacheManager.saveLyrics(context, "word", wordSynced)
+            LyricsCacheManager.saveLyrics(context, "line", found)
+            LyricsCacheManager.saveManualLyrics(context, "picked", wordSynced)
+            val isWordSynced: (List<LyricsEntry>) -> Boolean = { entries -> entries.any { !it.words.isNullOrEmpty() } }
+
+            LyricsCacheManager.recheckWordSyncedOnce(context, isWordSynced)
+
+            assertThat(LyricsCacheManager.isUnverified(context, "word")).isTrue()
+            assertThat(LyricsCacheManager.getLyrics(context, "word")).isEqualTo(wordSynced)
+            assertThat(LyricsCacheManager.isUnverified(context, "line")).isFalse()
+            assertThat(LyricsCacheManager.isUnverified(context, "picked")).isFalse()
+
+            LyricsCacheManager.saveLyrics(context, "later", wordSynced)
+            LyricsCacheManager.recheckWordSyncedOnce(context, isWordSynced)
+
+            assertThat(LyricsCacheManager.isUnverified(context, "later")).isFalse()
         }
 
     @Test

@@ -26,7 +26,9 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.SaveAs
 import androidx.compose.material.icons.outlined.Share
@@ -52,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -69,6 +72,7 @@ import io.github.aedev.flow.ui.pixel.FilledTonalButton
 import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.ui.pixel.IconButton
 import io.github.aedev.flow.ui.pixel.IconToggleButton
+import io.github.aedev.flow.ui.pixel.LinearProgressIndicator
 
 private val HeaderPadding: Dp = 16.dp
 private const val DESCRIPTION_COLLAPSED_LINES = 2
@@ -93,12 +97,20 @@ internal data class PlaylistHeaderState(
     val canSave: Boolean = false,
     val canAddAll: Boolean = false,
     val canEdit: Boolean = false,
+    /** Editable playlists offer a cover of their own, except one kept on YouTube. */
+    val canChangeCover: Boolean = true,
     val canExport: Boolean = false,
+    /** Holds YouTube videos a `watch_videos` link can carry. */
+    val canCopyYouTubeLink: Boolean = false,
     val downloadProgress: Float? = null,
     /** Saved as a downloaded collection; downloading again picks up only what is new. */
     val isDownloaded: Boolean = false,
     /** The library a stored playlist sits in, offered a move to the other; null hides the move. */
     val isInMusicLibrary: Boolean? = null,
+    /** Every page left is loading: the count when YouTube gave one, 0 when it didn't; null when not loading. */
+    val loadingAllOf: Int? = null,
+    /** Videos added since this downloaded playlist was last downloaded. */
+    val newSinceDownload: Int = 0,
 )
 
 /** What the header's buttons do; a missing capability in [PlaylistHeaderState] hides its button. */
@@ -111,8 +123,11 @@ internal class PlaylistHeaderActions(
     val onShare: () -> Unit,
     val onExport: () -> Unit,
     val onEdit: () -> Unit,
+    val onCover: () -> Unit,
     val onDelete: () -> Unit,
     val onMoveLibrary: () -> Unit,
+    val onDownloadNew: () -> Unit = {},
+    val onCopyYouTubeLink: () -> Unit = {},
 )
 
 /** The header at the top of the list, on windows too narrow for a side pane. */
@@ -130,6 +145,7 @@ internal fun PlaylistHeader(
         PlaylistArtwork(url = state.thumbnailUrl, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.size(4.dp))
         PlaylistTitleBlock(state)
+        PlaylistListProgress(state, actions)
         PlaylistPrimaryActions(actions)
         Row(verticalAlignment = Alignment.CenterVertically) {
             PlaylistSecondaryActions(state, actions)
@@ -153,6 +169,7 @@ internal fun PlaylistHeaderPane(
         PlaylistArtwork(url = state.thumbnailUrl, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.size(4.dp))
         PlaylistTitleBlock(state)
+        PlaylistListProgress(state, actions)
         Spacer(Modifier.weight(1f))
         PlaylistSecondaryActions(state, actions)
         PlaylistPrimaryActions(actions)
@@ -211,6 +228,36 @@ private fun ColumnScope.PlaylistTitleBlock(state: PlaylistHeaderState) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clip(MaterialTheme.shapes.small).clickable { expanded = !expanded },
         )
+    }
+}
+
+/** The whole list loading for a sort, search, save or download, and new videos a download hasn't got. */
+@Composable
+private fun PlaylistListProgress(
+    state: PlaylistHeaderState,
+    actions: PlaylistHeaderActions,
+) {
+    state.loadingAllOf?.let { total ->
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text =
+                    if (total > 0) {
+                        pluralStringResource(R.plurals.playlist_loading_all, total, total)
+                    } else {
+                        stringResource(R.string.playlist_loading_all_unknown)
+                    },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+    }
+    if (state.newSinceDownload > 0) {
+        FilledTonalButton(onClick = actions.onDownloadNew) {
+            Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+            Text(pluralStringResource(R.plurals.playlist_download_new, state.newSinceDownload, state.newSinceDownload))
+        }
     }
 }
 
@@ -281,7 +328,9 @@ private fun PlaylistSecondaryActions(
         IconButton(onClick = actions.onShare) {
             Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.share))
         }
-        if (state.canEdit || state.canExport || state.isInMusicLibrary != null) PlaylistOverflowMenu(state, actions)
+        if (state.canEdit || state.canExport || state.canCopyYouTubeLink || state.isInMusicLibrary != null) {
+            PlaylistOverflowMenu(state, actions)
+        }
     }
 }
 
@@ -296,6 +345,16 @@ private fun PlaylistOverflowMenu(
             Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.more_options))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (state.canCopyYouTubeLink) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.playlist_copy_youtube_link)) },
+                    leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        actions.onCopyYouTubeLink()
+                    },
+                )
+            }
             if (state.canExport) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.export_playlist_action)) },
@@ -327,6 +386,16 @@ private fun PlaylistOverflowMenu(
                     actions.onEdit()
                 },
             )
+            if (state.canChangeCover) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.playlist_cover)) },
+                    leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        actions.onCover()
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.delete_playlist_action), color = MaterialTheme.colorScheme.error) },
                 leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },

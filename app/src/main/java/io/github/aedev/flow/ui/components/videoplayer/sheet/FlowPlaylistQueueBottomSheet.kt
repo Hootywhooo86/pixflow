@@ -7,8 +7,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +33,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.model.Video
+import io.github.aedev.flow.player.RepeatMode
+import io.github.aedev.flow.player.next
 import io.github.aedev.flow.ui.components.shared.FlowBottomSheet
 import io.github.aedev.flow.ui.components.shared.FlowSheetHeader
 import io.github.aedev.flow.ui.components.shared.defaultSheetExpandedHeight
@@ -38,6 +44,7 @@ import io.github.aedev.flow.ui.components.shared.reorderHandleDrag
 import io.github.aedev.flow.ui.components.shared.reorderLift
 import io.github.aedev.flow.ui.pixel.FilledTonalIconToggleButton
 import io.github.aedev.flow.ui.pixel.Icon
+import io.github.aedev.flow.ui.pixel.IconButton
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -46,25 +53,27 @@ private class QueueDisplayItem(
     val video: Video,
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FlowPlaylistQueueBottomSheet(
     queueVideos: List<Video>,
     currentQueueIndex: Int,
     playlistTitle: String?,
-    isLooping: Boolean,
+    repeatMode: RepeatMode,
     isShuffled: Boolean,
-    onLoopToggle: (Boolean) -> Unit,
+    onRepeatModeChange: (RepeatMode) -> Unit,
     onShuffleToggle: (Boolean) -> Unit,
     onPlayVideoAtIndex: (Int) -> Unit,
     onRemoveVideoAtIndex: (Int) -> Unit,
     onMoveVideoAtIndex: (Int, Int) -> Unit,
     onDismiss: () -> Unit,
+    onSaveQueue: (() -> Unit)? = null,
     expandedHeight: Dp? = null,
     collapsedHeight: Dp = 0.dp,
     enableVerticalDismiss: Boolean = true,
+    overPage: Boolean = false,
     onSheetProgressChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
-    footer: (@Composable () -> Unit)? = null,
 ) {
     val sheetState = rememberFlowBottomSheetState()
     val listState = rememberLazyListState()
@@ -101,10 +110,18 @@ fun FlowPlaylistQueueBottomSheet(
         if (fromIndex != null && toIndex >= 0 && fromIndex != toIndex) onMoveVideoAtIndex(fromIndex, toIndex)
     }
 
-    LaunchedEffect(currentQueueIndex) {
-        if (currentQueueIndex >= 0 && currentQueueIndex < queueVideos.size) {
-            listState.scrollToItem(currentQueueIndex)
+    var positioned by remember { mutableStateOf(false) }
+    val currentInQueue = currentQueueIndex in queueVideos.indices
+    LaunchedEffect(currentQueueIndex, currentInQueue) {
+        if (!currentInQueue) return@LaunchedEffect
+        val target = queueScrollTarget(currentQueueIndex)
+        if (!positioned) {
+            listState.scrollToItem(target)
+            positioned = true
+            return@LaunchedEffect
         }
+        queueScrollJump(target, listState.firstVisibleItemIndex)?.let { listState.scrollToItem(it) }
+        listState.animateScrollToItem(target)
     }
 
     FlowBottomSheet(
@@ -114,8 +131,8 @@ fun FlowPlaylistQueueBottomSheet(
         expandedHeight = expandedHeight ?: defaultSheetExpandedHeight(),
         collapsedHeight = collapsedHeight,
         dismissible = enableVerticalDismiss,
-        dismissOnOutsideTap = false,
-        shape = RectangleShape,
+        dismissOnOutsideTap = overPage,
+        shape = if (overPage) BottomSheetDefaults.ExpandedShape else RectangleShape,
         containerColor = MaterialTheme.colorScheme.surface,
         onProgressChange = onSheetProgressChange,
         header = { dragModifier ->
@@ -127,6 +144,14 @@ fun FlowPlaylistQueueBottomSheet(
                 modifier = dragModifier,
                 titleMaxLines = 1,
                 actions = {
+                    if (onSaveQueue != null) {
+                        IconButton(onClick = onSaveQueue) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                contentDescription = stringResource(R.string.save_queue),
+                            )
+                        }
+                    }
                     QueueModeToggle(
                         checked = isShuffled,
                         onCheckedChange = onShuffleToggle,
@@ -134,10 +159,17 @@ fun FlowPlaylistQueueBottomSheet(
                         contentDescription = stringResource(R.string.shuffle),
                     )
                     QueueModeToggle(
-                        checked = isLooping,
-                        onCheckedChange = onLoopToggle,
-                        imageVector = Icons.Rounded.Repeat,
-                        contentDescription = stringResource(R.string.repeat),
+                        checked = repeatMode != RepeatMode.OFF,
+                        onCheckedChange = { onRepeatModeChange(repeatMode.next()) },
+                        imageVector = if (repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        contentDescription =
+                            stringResource(
+                                when (repeatMode) {
+                                    RepeatMode.OFF -> R.string.repeat_mode_off
+                                    RepeatMode.ALL -> R.string.repeat_mode_all
+                                    RepeatMode.ONE -> R.string.repeat_mode_one
+                                },
+                            ),
                     )
                 },
             )
@@ -184,7 +216,6 @@ fun FlowPlaylistQueueBottomSheet(
                 }
             }
         }
-        footer?.invoke()
     }
 }
 

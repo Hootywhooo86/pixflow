@@ -3,6 +3,7 @@ package io.github.aedev.flow.notification
 import com.google.common.truth.Truth.assertThat
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.model.Video
+import io.github.aedev.flow.data.subscriptions.SubscriptionPlayerLookup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -39,6 +40,7 @@ class NewVideoKindTest {
                 R.string.notification_new_video_live -> "live"
                 R.string.notification_new_video_scheduled -> "scheduled"
                 R.string.notification_new_video_premiere -> "premiere"
+                R.string.notification_new_video_upcoming_stream -> "upcoming"
                 else -> "?"
             }
         "$name(${args.joinToString()})"
@@ -63,8 +65,13 @@ class NewVideoKindTest {
     }
 
     @Test
-    fun `an upcoming row with no start time stays an upload`() {
-        assertThat(NewVideoKind.of(row(isUpcoming = true, isScheduledLive = true))).isEqualTo(NewVideoKind.Upload)
+    fun `an upcoming stream with no start time is still a stream (#2677)`() {
+        assertThat(NewVideoKind.of(row(isUpcoming = true, isScheduledLive = true))).isEqualTo(NewVideoKind.UpcomingStream)
+    }
+
+    @Test
+    fun `an upcoming premiere with no start time stays an upload`() {
+        assertThat(NewVideoKind.of(row(isUpcoming = true))).isEqualTo(NewVideoKind.Upload)
     }
 
     @Test
@@ -72,6 +79,7 @@ class NewVideoKindTest {
         val time: (Long) -> String = { "T$it" }
         assertThat(NewVideoKind.Upload.text("Song", time, strings)).isEqualTo("Song")
         assertThat(NewVideoKind.Live.text("Song", time, strings)).isEqualTo("live(Song)")
+        assertThat(NewVideoKind.UpcomingStream.text("Song", time, strings)).isEqualTo("upcoming(Song)")
         assertThat(NewVideoKind.ScheduledStream(7L).text("Song", time, strings)).isEqualTo("scheduled(T7, Song)")
         assertThat(NewVideoKind.Premiere(7L).text("Song", time, strings)).isEqualTo("premiere(T7, Song)")
     }
@@ -90,23 +98,55 @@ class NewVideoKindTest {
         assertThat(tomorrowText).contains("16")
     }
 
+    private fun lookup(
+        id: String,
+        row: Video?,
+    ) = SubscriptionPlayerLookup(videoId = id, enriched = row, refusedToViewer = false)
+
     @Test
-    fun `classify asks once per video and keeps an upload when a lookup fails`() =
+    fun `a lookup that fails is tried once more, and stays an unanswered upload when it fails again`() =
         runTest {
             val asked = mutableListOf<String>()
             val result =
-                classifyNewVideos(listOf(entry("a"), entry("b"), entry("c")), Dispatchers.Unconfined) { e ->
+                lookUpNewVideos(listOf(entry("a"), entry("b"), entry("c")), Dispatchers.Unconfined) { e ->
                     asked += e.videoId
                     when (e.videoId) {
-                        "a" -> row(isLive = true)
+                        "a" -> lookup("a", row(isLive = true))
                         "b" -> error("network")
                         else -> null
                     }
                 }
 
-            assertThat(asked).containsExactly("a", "b", "c")
-            assertThat(result.map { it.kind })
+            assertThat(asked).containsExactly("a", "b", "c", "b", "c").inOrder()
+            assertThat(result.videos.map { it.kind })
                 .containsExactly(NewVideoKind.Live, NewVideoKind.Upload, NewVideoKind.Upload)
                 .inOrder()
+            assertThat(result.found.keys).containsExactly("a")
+        }
+
+    @Test
+    fun `the second try can still tell what a video is`() =
+        runTest {
+            var tries = 0
+            val result =
+                lookUpNewVideos(listOf(entry("a")), Dispatchers.Unconfined) {
+                    if (++tries == 1) null else lookup("a", row(isUpcoming = true, isScheduledLive = true, timestamp = 5L))
+                }
+
+            assertThat(result.videos.single().kind).isEqualTo(NewVideoKind.ScheduledStream(5L))
+        }
+
+    @Test
+    fun `an answer that tells nothing new is not asked again`() =
+        runTest {
+            var tries = 0
+            val result =
+                lookUpNewVideos(listOf(entry("a")), Dispatchers.Unconfined) {
+                    tries++
+                    lookup("a", null)
+                }
+
+            assertThat(tries).isEqualTo(1)
+            assertThat(result.found.keys).containsExactly("a")
         }
 }

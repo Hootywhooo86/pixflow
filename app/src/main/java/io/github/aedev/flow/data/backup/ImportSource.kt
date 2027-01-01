@@ -44,7 +44,7 @@ enum class ImportSource(
         R.string.settings_backup_source_libretube,
         R.string.settings_backup_source_libretube,
         R.drawable.ic_libretube,
-        listOf(ImportKind.LIBRETUBE_SUBSCRIPTIONS, ImportKind.LIBRETUBE_PLAYLISTS),
+        listOf(ImportKind.LIBRETUBE_SUBSCRIPTIONS, ImportKind.LIBRETUBE_HISTORY, ImportKind.LIBRETUBE_PLAYLISTS),
     ),
     FREETUBE(
         R.string.settings_backup_source_freetube,
@@ -57,5 +57,11 @@ enum class ImportSource(
         R.string.settings_backup_source_metrolist,
         R.drawable.ic_metrolist,
         listOf(ImportKind.METROLIST),
+    ),
+    SPOTIFY(
+        R.string.settings_backup_source_spotify,
+        R.string.settings_backup_source_spotify,
+        null,
+        listOf(ImportKind.SPOTIFY_PLAYLISTS),
     ),
 }

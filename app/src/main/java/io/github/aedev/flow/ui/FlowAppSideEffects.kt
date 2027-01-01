@@ -5,10 +5,12 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
 import io.github.aedev.flow.data.subscriptions.refreshSubscriptionsAtStartup
 import io.github.aedev.flow.player.DeepFlowManager
@@ -18,6 +20,9 @@ import io.github.aedev.flow.service.MusicServiceState
 import io.github.aedev.flow.ui.components.layout.navigation.FlowTab
 import io.github.aedev.flow.ui.screens.music.sharedMusicPlayerViewModel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 /** App-wide effects with no UI of their own: preference propagation and the global snackbar feeds. */
 @Composable
@@ -36,10 +41,15 @@ internal fun FlowAppSideEffects(
         SleepTimerManager.updatePreferredCloseAppOnExpiry(sleepTimerCloseAppOnExpiry)
     }
 
-    LaunchedEffect(subscriptionRefreshOnStartup) {
-        if (subscriptionRefreshOnStartup) {
-            refreshSubscriptionsAtStartup(context.applicationContext)
-        }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(subscriptionRefreshOnStartup, lifecycle) {
+        if (!subscriptionRefreshOnStartup) return@LaunchedEffect
+        // Not repeatOnLifecycle: leaving the app must not cut off a refresh that is under way.
+        lifecycle.currentStateFlow
+            .map { it.isAtLeast(Lifecycle.State.STARTED) }
+            .distinctUntilChanged()
+            .filter { it }
+            .collect { refreshSubscriptionsAtStartup(context.applicationContext) }
     }
 
     LaunchedEffect(snackbarHostState) {
@@ -63,21 +73,15 @@ internal fun FlowAppSideEffects(
     }
 }
 
-/** Detail screens keep the tab they were opened from, so this holds the last tab root navigated to. */
+/** The tab whose pages are showing, read from the whole back stack, so a tab brought back with a page on top still owns it. */
 @Composable
-internal fun rememberSelectedFlowTab(
+internal fun rememberOwnerFlowTab(
     navController: NavHostController,
     defaultTab: FlowTab,
-    visibleTabs: () -> List<FlowTab>,
-): State<FlowTab> {
-    val selectedTab = remember { mutableStateOf(defaultTab) }
-    LaunchedEffect(navController) {
-        navController.currentBackStackEntryFlow.collect { entry ->
-            val tab = entry.flowTab()
-            if (tab != null && tab in visibleTabs()) selectedTab.value = tab
-        }
-    }
-    return selectedTab
+    visibleTabs: List<FlowTab>,
+): FlowTab {
+    val stack by navController.currentBackStack.collectAsState()
+    return remember(stack, visibleTabs, defaultTab) { ownerTab(stack.map { it.flowTab() }, visibleTabs) ?: defaultTab }
 }
 
 /** Follows a changed default tab, and leaves Home for the default tab once the user hides Home. */

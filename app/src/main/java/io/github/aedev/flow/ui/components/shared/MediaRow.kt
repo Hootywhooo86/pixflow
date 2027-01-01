@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -43,6 +44,9 @@ fun MediaRow(
     supporting: String? = null,
     supportingColor: Color = MaterialTheme.colorScheme.primary,
     titleMaxLines: Int = 2,
+    titleStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    titlePending: Boolean = false,
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -91,14 +95,18 @@ fun MediaRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(MediaRowDefaults.TextSpacing),
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = titleMaxLines,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (titlePending) {
+                MediaTitlePlaceholder(style = titleStyle)
+            } else {
+                Text(
+                    text = title,
+                    style = titleStyle,
+                    fontWeight = FontWeight.Medium,
+                    color = titleColor,
+                    maxLines = titleMaxLines,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
 
             if (subtitle != null || subtitleLeading != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

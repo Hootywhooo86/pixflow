@@ -54,8 +54,10 @@ fun MusicSearchBar(
     onSearch: () -> Unit,
     onBackClick: () -> Unit,
     onClearClick: () -> Unit,
-    onVoiceSearchClick: () -> Unit,
+    onVoiceSearchClick: (() -> Unit)?,
+    onFieldFocused: () -> Unit = {},
     focusRequester: FocusRequester = remember { FocusRequester() },
+    privateKeyboard: Boolean = false,
 ) {
     Surface(color = MaterialTheme.colorScheme.background) {
         Row(
@@ -81,13 +83,17 @@ fun MusicSearchBar(
                 onSearch = onSearch,
                 onClear = onClearClick,
                 focusRequester = focusRequester,
+                onFieldFocused = onFieldFocused,
+                privateKeyboard = privateKeyboard,
             )
 
-            IconButton(onClick = onVoiceSearchClick) {
-                Icon(
-                    imageVector = Icons.Rounded.Mic,
-                    contentDescription = stringResource(R.string.voice_search_cd),
-                )
+            if (onVoiceSearchClick != null) {
+                IconButton(onClick = onVoiceSearchClick) {
+                    Icon(
+                        imageVector = Icons.Rounded.Mic,
+                        contentDescription = stringResource(R.string.voice_search_cd),
+                    )
+                }
             }
         }
     }
@@ -123,36 +129,6 @@ fun SearchFilterChips(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun SearchSuggestionRow(
-    suggestion: String,
-    onClick: () -> Unit,
-) {
-    ListItem(
-        onClick = onClick,
-        leadingContent = {
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = null,
-            )
-        },
-        trailingContent = {
-            Icon(
-                imageVector = Icons.Rounded.ArrowOutward,
-                contentDescription = null,
-            )
-        },
-    ) {
-        Text(
-            text = suggestion,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
 private val BarHorizontalPadding = 4.dp
 private val BarVerticalPadding = 4.dp
 private val BarItemSpacing = 2.dp
@@ -165,8 +141,10 @@ fun searchSummaryTitle(summary: SearchSummary): String =
         SearchSummaryKind.SONGS -> stringResource(R.string.filter_songs)
         SearchSummaryKind.VIDEOS -> stringResource(R.string.tab_videos)
         SearchSummaryKind.EPISODES -> stringResource(R.string.music_search_section_episodes)
+        SearchSummaryKind.PODCASTS -> stringResource(R.string.filter_podcasts)
         SearchSummaryKind.ALBUMS -> stringResource(R.string.filter_albums)
         SearchSummaryKind.ARTISTS -> stringResource(R.string.music_search_section_artists)
+        SearchSummaryKind.PROFILES -> stringResource(R.string.filter_profiles)
         SearchSummaryKind.PLAYLISTS -> stringResource(R.string.music_search_section_playlists)
         SearchSummaryKind.SHELF -> summary.title
     }

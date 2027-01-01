@@ -1,5 +1,8 @@
 package io.github.aedev.flow.ui.components.videoplayer
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,9 +12,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Pause
@@ -49,6 +54,7 @@ import io.github.aedev.flow.ui.pixel.LinearProgressIndicator
 import io.github.aedev.flow.ui.pixel.PixelPipKey
 import io.github.aedev.flow.ui.pixel.RoundedCornerShape
 import io.github.aedev.flow.ui.theme.PlayerScrimContent
+import io.github.aedev.flow.ui.theme.PlayerScrimGestureHud
 import io.github.aedev.flow.ui.theme.PlayerScrimMiniButton
 import io.github.aedev.flow.ui.theme.PlayerScrimMiniTopButton
 import io.github.aedev.flow.ui.utils.LocalWindowSizeClass
@@ -108,6 +114,24 @@ internal fun BoxScope.MiniPlayerControlsLayer(
             color = MaterialTheme.colorScheme.primary,
             trackColor = Color.Transparent,
         )
+
+        AnimatedVisibility(
+            visible = state.isCloseArmed,
+            enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(PlayerScrimGestureHud),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = null,
+                    tint = PlayerScrimContent,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+        }
     }
 }
 
@@ -127,6 +151,7 @@ internal fun MiniPlayerControls(
     onPrevious: () -> Unit,
     onClose: () -> Unit,
     onPip: (() -> Unit)? = null,
+    onOpenQueue: (() -> Unit)? = null,
 ) {
     val isWideWindow = LocalWindowSizeClass.current.isMediumWidth
 
@@ -144,20 +169,47 @@ internal fun MiniPlayerControls(
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
     ) {
+        // Play, Close, the float key and the queue share the top row where they fit; a tall video's window is too narrow.
+        val fitsThree = maxWidth >= topTouchSize * 3 + 16.dp
+        val fitsFour = maxWidth >= topTouchSize * 2 + topBgSize + finalTouchSize + 24.dp
         if (onPip != null) {
-            // Between Play and Close, or under Close when a tall video leaves no room there.
-            val fitsOnTop = maxWidth >= topTouchSize * 3 + 16.dp
             PixelPipKey(
                 onClick = onPip,
                 size = topBgSize,
                 iconSize = if (isWideWindow) 30.dp else 24.dp,
                 modifier =
                     Modifier
-                        .align(if (fitsOnTop) Alignment.TopCenter else Alignment.CenterEnd)
-                        .padding(8.dp),
+                        .align(if (fitsThree) Alignment.TopCenter else Alignment.CenterEnd)
+                        .padding(8.dp)
+                        .offset(x = if (onOpenQueue != null && fitsFour) -(topBgSize / 2 + 2.dp) else 0.dp),
             )
         }
 
+        if (onOpenQueue != null) {
+            val alignment =
+                when {
+                    onPip == null && fitsThree -> Alignment.TopCenter
+                    onPip == null -> Alignment.Center
+                    fitsFour -> Alignment.TopCenter
+                    else -> Alignment.CenterStart
+                }
+            Box(
+                modifier =
+                    Modifier
+                        .align(alignment)
+                        .padding(top = 4.dp)
+                        .offset(x = if (onPip != null && fitsFour) finalTouchSize / 2 + 2.dp else 0.dp),
+            ) {
+                MiniPlayerIconButton(
+                    imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                    contentDescription = stringResource(R.string.mini_button_queue),
+                    touchSize = finalTouchSize,
+                    backgroundSize = topBgSize,
+                    iconSize = finalIconSize,
+                    onClick = onOpenQueue,
+                )
+            }
+        }
         IconButton(
             onClick = onPlayPause,
             modifier =

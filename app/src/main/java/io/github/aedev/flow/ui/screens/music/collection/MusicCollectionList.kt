@@ -29,13 +29,14 @@ import io.github.aedev.flow.R
 import io.github.aedev.flow.data.music.model.MusicPlaylist
 import io.github.aedev.flow.data.music.model.MusicTrack
 import io.github.aedev.flow.ui.components.layout.flowBottomContentPadding
+import io.github.aedev.flow.ui.components.library.unnamedVideoIds
 import io.github.aedev.flow.ui.components.music.item.MusicItemDensity
 import io.github.aedev.flow.ui.components.music.item.MusicTrackItem
 import io.github.aedev.flow.ui.components.music.section.MusicCollectionShelf
 import io.github.aedev.flow.ui.components.shared.FlowEmptyState
 import io.github.aedev.flow.ui.components.shared.FlowSegmentedGap
 import io.github.aedev.flow.ui.components.shared.FlowSpinner
-import io.github.aedev.flow.ui.components.shared.ReorderHandle
+import io.github.aedev.flow.ui.components.shared.ReorderHandleCell
 import io.github.aedev.flow.ui.components.shared.flowSegmentShape
 import io.github.aedev.flow.ui.components.shared.reorderHandleDrag
 import io.github.aedev.flow.ui.components.shared.reorderLift
@@ -58,6 +59,8 @@ internal class CollectionListMode(
     /** Set while a search narrows the list; each song keeps its number in the whole collection. */
     val searchQuery: String = "",
     val positions: Map<String, Int> = emptyMap(),
+    /** Songs can be taken out of the signed-in account's YouTube Music library from here. */
+    val removesFromAccountLibrary: Boolean = false,
 ) {
     val inSelection: Boolean get() = selectedKeys != null
 }
@@ -88,8 +91,10 @@ internal fun MusicCollectionList(
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
     suggestions: CollectionSuggestions? = null,
+    playCounts: Map<String, String> = emptyMap(),
     onReachedEnd: () -> Unit = {},
 ) {
+    val unnamed = unnamedVideoIds()
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
@@ -97,7 +102,7 @@ internal fun MusicCollectionList(
         verticalArrangement = Arrangement.spacedBy(FlowSegmentedGap),
     ) {
         if (header != null) item(key = "collection-header", contentType = "header") { header() }
-        if (tracks.isEmpty() && mode.searchQuery.isNotBlank()) {
+        if (tracks.isEmpty() && mode.searchQuery.isNotBlank() && !footer.isLoadingMore) {
             item(key = "collection-no-results", contentType = "empty") {
                 FlowEmptyState(
                     title = stringResource(R.string.music_collection_no_matches, mode.searchQuery.trim()),
@@ -119,6 +124,7 @@ internal fun MusicCollectionList(
                 val dragHandle = reorderHandleDrag(enabled = mode.canReorder)
                 MusicTrackItem(
                     track = track,
+                    titleUnavailable = track.videoId in unnamed,
                     onClick = { onTrackClick(key) },
                     onLongClick = { if (mode.inSelection) onTrackClick(key) else onTrackMenu(track) },
                     modifier =
@@ -127,6 +133,7 @@ internal fun MusicCollectionList(
                             .reorderLift(isDragging),
                     density = MusicItemDensity.Compact,
                     index = mode.positions[key] ?: (index + 1),
+                    playCount = playCounts[track.videoId],
                     shape = flowSegmentShape(index = index, count = tracks.size),
                     containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else rowColor,
                     leadingContent =
@@ -136,7 +143,7 @@ internal fun MusicCollectionList(
                             }
 
                             mode.canReorder -> {
-                                { ReorderHandle(modifier = dragHandle) }
+                                { ReorderHandleCell(dragModifier = dragHandle) }
                             }
 
                             else -> {
@@ -144,7 +151,17 @@ internal fun MusicCollectionList(
                             }
                         },
                     showMenu = false,
-                    trailingContent = if (mode.inSelection) null else removeButton(mode.kind, track, onRemove),
+                    trailingContent =
+                        if (mode.inSelection) {
+                            null
+                        } else {
+                            removeButton(
+                                mode.kind,
+                                track,
+                                onRemove,
+                                mode.removesFromAccountLibrary,
+                            )
+                        },
                 )
             }
         }
@@ -187,9 +204,18 @@ private fun removeButton(
     kind: MusicCollectionKind?,
     track: MusicTrack,
     onRemove: (MusicTrack) -> Unit,
+    fromAccountLibrary: Boolean,
 ): (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? =
-    when (kind) {
-        MusicCollectionKind.OWN -> {
+    when {
+        fromAccountLibrary -> {
+            {
+                IconButton(onClick = { onRemove(track) }) {
+                    Icon(Icons.Rounded.RemoveCircleOutline, contentDescription = stringResource(R.string.ui_remove_from_library))
+                }
+            }
+        }
+
+        kind == MusicCollectionKind.OWN -> {
             {
                 IconButton(onClick = { onRemove(track) }) {
                     Icon(Icons.Rounded.RemoveCircleOutline, contentDescription = stringResource(R.string.ui_delete_from_playlist))
@@ -197,7 +223,7 @@ private fun removeButton(
             }
         }
 
-        MusicCollectionKind.LIKED -> {
+        kind == MusicCollectionKind.LIKED -> {
             {
                 IconButton(onClick = { onRemove(track) }) {
                     Icon(

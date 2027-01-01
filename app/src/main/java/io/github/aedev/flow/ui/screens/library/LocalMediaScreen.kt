@@ -17,20 +17,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.QueuePlayNext
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,20 +35,19 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.localmedia.LocalMediaItem
 import io.github.aedev.flow.data.localmedia.toMusicTrack
 import io.github.aedev.flow.data.localmedia.toVideo
+import io.github.aedev.flow.ui.components.layout.navigation.FlowTab
 import io.github.aedev.flow.ui.components.layout.topbar.FlowTopBar
 import io.github.aedev.flow.ui.components.library.LibraryKindHeader
 import io.github.aedev.flow.ui.components.library.LibrarySelection
 import io.github.aedev.flow.ui.components.shared.FlowErrorState
 import io.github.aedev.flow.ui.components.shared.FlowLoadingIndicator
-import io.github.aedev.flow.ui.components.shared.FlowSelectionAction
-import io.github.aedev.flow.ui.components.shared.FlowSelectionToolbar
 import io.github.aedev.flow.ui.components.shared.FlowSidePanes
+import io.github.aedev.flow.ui.components.shared.FlowToggleOption
 import io.github.aedev.flow.ui.components.shared.MediaKind
 import io.github.aedev.flow.ui.components.shared.dismissKeyboardOnPress
 import io.github.aedev.flow.ui.components.shared.flowGridColumns
@@ -69,7 +63,7 @@ private val FolderPaneWidth = 360.dp
 
 @Composable
 fun LocalMediaScreen(
-    onBackClick: () -> Unit,
+    onBackClick: (() -> Unit)?,
     onPlayVideos: (items: List<LocalMediaItem>, startIndex: Int, shuffle: Boolean) -> Unit,
     onPlayMusic: (items: List<LocalMediaItem>, startIndex: Int, shuffle: Boolean) -> Unit,
     onOpenSettings: () -> Unit,
@@ -84,28 +78,15 @@ fun LocalMediaScreen(
     val musicPlayer = sharedMusicPlayerViewModel()
     val isVideos = state.selection.kind == MediaKind.Videos
 
-    var accessCheck by remember { mutableIntStateOf(0) }
-    var askedOnce by rememberSaveable { mutableStateOf(false) }
-    val videoAccess = remember(accessCheck) { context.videoAccess() }
-    val musicAccess = remember(accessCheck) { context.musicAccess() }
-    val access = if (isVideos) videoAccess else musicAccess
-    val permissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            askedOnce = true
-            accessCheck++
-            viewModel.refresh()
-        }
-    val askForAccess = { permissionLauncher.launch(localMediaPermissions()) }
-    LaunchedEffect(Unit) { if (videoAccess == MediaAccess.NONE && musicAccess == MediaAccess.NONE && !askedOnce) askForAccess() }
-    // Access granted in app settings arrives while this screen is paused; look again on return.
-    LifecycleResumeEffect(Unit) {
-        val before = context.videoAccess() to context.musicAccess()
-        if (before != (videoAccess to musicAccess)) {
-            accessCheck++
-            viewModel.refresh()
-        }
-        onPauseOrDispose {}
-    }
+    val accessState =
+        rememberLocalMediaAccess(
+            readsVideos = state.settings.readsVideos,
+            readsMusic = state.settings.readsMusic,
+            settled = !state.isLoading,
+            onChanged = viewModel::refresh,
+        )
+    val access = accessState.of(state.selection.kind)
+    val askForAccess = accessState.ask
 
     var menuItem by remember { mutableStateOf<LocalMediaItem?>(null) }
     var selectionMode by remember { mutableStateOf(false) }
@@ -114,6 +95,7 @@ fun LocalMediaScreen(
         selectionMode = false
         selectedIds = emptySet()
     }
+    LaunchedEffect(state.items) { selectedIds = visibleSelection(selectedIds, state.items) }
     var pendingDelete by remember { mutableStateOf<List<String>>(emptyList()) }
     val deleteLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -154,6 +136,11 @@ fun LocalMediaScreen(
             }
         }
     }
+    val hideFiles = { items: List<LocalMediaItem> ->
+        viewModel.hideFiles(items)
+        exitSelection()
+        quickActions.announce(context.resources.getQuantityString(R.plurals.local_files_hidden, items.size, items.size))
+    }
     val shareFiles = { items: List<LocalMediaItem> ->
         val mime =
             if (items.all { it.isVideo }) {
@@ -171,9 +158,12 @@ fun LocalMediaScreen(
             onAddToQueue = { if (it.isVideo) quickActions.addVideoToQueue(it.toVideo()) else musicPlayer.addToQueue(it.toMusicTrack()) },
             onShare = shareFiles,
             onHideFolder = { item ->
-                viewModel.hideFolder(item.folderId)
+                viewModel.hideFolder(item.folderId, item.folderName)
                 quickActions.announce(context.getString(R.string.local_folder_hidden, item.folderName))
             },
+            onHideFiles = hideFiles,
+            onFavourite = { item, favourite -> viewModel.setFavourite(listOf(item), favourite) },
+            onRemoveFromContinueWatching = viewModel::removeFromContinueWatching,
             onDelete = deleteFiles,
             deleteMovesToTrash = deleteMovesToTrash,
         )
@@ -184,7 +174,7 @@ fun LocalMediaScreen(
     }
 
     val panes = rememberFlowPaneState()
-    val twoPaneFolders = state.selection.view == LocalView.FOLDERS && panes.showsSidePane
+    val twoPaneFolders = state.selection.view != LocalView.ALL && panes.showsSidePane
     val searching =
         state.selection.filters.query
             .isNotBlank()
@@ -219,16 +209,15 @@ fun LocalMediaScreen(
                 title =
                     when {
                         selectionMode -> pluralStringResource(R.plurals.selected_count_template, selectedIds.size, selectedIds.size)
-                        openFolder != null && !twoPaneFolders -> openFolder.name
+                        openFolder != null && !twoPaneFolders -> localGroupName(openFolder)
                         else -> stringResource(R.string.local_media_title)
                     },
-                onBack = {
+                onBack =
                     when {
-                        selectionMode -> exitSelection()
-                        openFolder != null && !twoPaneFolders -> viewModel.openFolder(null)
-                        else -> onBackClick()
-                    }
-                },
+                        selectionMode -> exitSelection
+                        openFolder != null && !twoPaneFolders -> ({ viewModel.openFolder(null) })
+                        else -> onBackClick
+                    },
                 selectionMode = selectionMode,
                 canSelect = state.items.isNotEmpty() && access != MediaAccess.NONE,
                 showGridToggle = isVideos && access != MediaAccess.NONE,
@@ -249,12 +238,21 @@ fun LocalMediaScreen(
                 LibraryKindHeader(
                     query = state.selection.filters.query,
                     onQueryChange = { query -> viewModel.updateFilters { it.copy(query = query) } },
-                    placeholder = stringResource(R.string.local_search_hint),
-                    selectedKind = state.selection.kind,
-                    onKindSelected = {
+                    placeholder =
+                        stringResource(
+                            when {
+                                state.bothKinds -> R.string.local_search_hint
+                                isVideos -> R.string.local_search_videos_hint
+                                else -> R.string.local_search_music_hint
+                            },
+                        ),
+                    options = MediaKind.entries.map { FlowToggleOption(it, stringResource(it.labelRes), it.icon) },
+                    selected = state.selection.kind,
+                    onSelected = {
                         exitSelection()
                         viewModel.selectKind(it)
                     },
+                    showKinds = state.bothKinds,
                 )
                 if (access != MediaAccess.NONE) {
                     LocalMediaFilterBar(
@@ -276,7 +274,7 @@ fun LocalMediaScreen(
                         access == MediaAccess.NONE -> {
                             val activity = context as? Activity
                             LocalMediaPermissionState(
-                                canAsk = !askedOnce || activity?.canStillAsk() == true,
+                                canAsk = !accessState.askedOnce || activity?.canStillAsk() == true,
                                 onGrant = askForAccess,
                                 onOpenSettings = context::openAppPermissionSettings,
                             )
@@ -309,6 +307,7 @@ fun LocalMediaScreen(
                                     isRefreshing = isRefreshing,
                                     onRefresh = viewModel::refresh,
                                     banner = banner,
+                                    scrollToTopRoute = if (onBackClick == null) FlowTab.LocalMedia.route else null,
                                 )
                             }
                             if (twoPaneFolders) {
@@ -325,34 +324,36 @@ fun LocalMediaScreen(
                     }
                 }
             }
-            FlowSelectionToolbar(
+            LocalSelectionToolbar(
                 visible = selectionMode && selectedIds.isNotEmpty(),
-                summary = pluralStringResource(R.plurals.selected_count_template, selectedIds.size, selectedIds.size),
-                actions =
-                    listOf(
-                        FlowSelectionAction(Icons.Outlined.QueuePlayNext, stringResource(R.string.add_to_queue)) {
-                            state.items.filter { it.mediaId in selectedIds }.forEach(fileActions.onAddToQueue)
-                            exitSelection()
-                        },
-                        FlowSelectionAction(Icons.Outlined.Share, stringResource(R.string.share)) {
-                            shareFiles(state.items.filter { it.mediaId in selectedIds })
-                        },
-                        FlowSelectionAction(Icons.Outlined.Delete, stringResource(R.string.action_delete)) {
-                            deleteFiles(state.items.filter { it.mediaId in selectedIds })
-                        },
-                    ),
+                selected = remember(state.items, selectedIds) { state.items.filter { it.mediaId in selectedIds } },
+                onAddToQueue = { picked ->
+                    picked.forEach(fileActions.onAddToQueue)
+                    exitSelection()
+                },
+                onShare = shareFiles,
+                onHide = hideFiles,
+                onDelete = deleteFiles,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }
 
-    menuItem?.let { item -> LocalFileMenu(item = item, actions = fileActions, onDismiss = { menuItem = null }) }
+    menuItem?.let { item ->
+        LocalFileMenu(
+            item = item,
+            actions = fileActions,
+            favourite = item.mediaId in state.settings.favouriteIds,
+            inContinueWatching = item in state.continueWatching,
+            onDismiss = { menuItem = null },
+        )
+    }
 }
 
 @Composable
 private fun LocalMediaTopBar(
     title: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     selectionMode: Boolean,
     canSelect: Boolean,
     showGridToggle: Boolean,
@@ -365,6 +366,7 @@ private fun LocalMediaTopBar(
     FlowTopBar(
         title = title,
         onBack = onBack,
+        crowded = true,
         actions = {
             if (selectionMode) {
                 IconButton(

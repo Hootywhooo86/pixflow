@@ -49,6 +49,7 @@ fun SettingsMenuDialog(
     onAutoplayToggle: (Boolean) -> Unit,
     onSkipSilenceToggle: (Boolean) -> Unit,
     onVolumeNormalizationToggle: (Boolean) -> Unit,
+    onStableVolumeToggle: (Boolean) -> Unit = {},
     subtitleStyle: SubtitleStyle,
     onSubtitleStyleChange: (SubtitleStyle) -> Unit,
     onLoopToggle: (Boolean) -> Unit,
@@ -56,6 +57,8 @@ fun SettingsMenuDialog(
     onAmbientModeToggle: (Boolean) -> Unit = {},
     ambientGlowEnabled: Boolean? = null,
     onAmbientGlowToggle: (Boolean) -> Unit = {},
+    zoomToFillEnabled: Boolean? = null,
+    onZoomToFillToggle: (Boolean) -> Unit = {},
     sphericalViewEnabled: Boolean? = null,
     onSphericalViewToggle: (Boolean) -> Unit = {},
     sphericalMotionEnabled: Boolean? = null,
@@ -64,6 +67,7 @@ fun SettingsMenuDialog(
     onSphericalDragSpeedSelected: (Float) -> Unit = {},
     onCastClick: () -> Unit = {},
     onPipClick: () -> Unit = {},
+    onOpenInPlayer: (() -> Unit)? = null,
     onSleepTimerClick: () -> Unit = {},
     onStatsForNerds: () -> Unit = {},
     sponsorBlockSegmentCount: Int = 0,
@@ -71,10 +75,14 @@ fun SettingsMenuDialog(
     onSponsorBlockToggle: (off: Boolean) -> Unit = {},
     notePositionMs: Long? = null,
     onAddNote: () -> Unit = {},
+    onSaveFrame: (() -> Unit)? = null,
     expandedHeight: Dp? = null,
     collapsedHeight: Dp = 0.dp,
     enableVerticalDismiss: Boolean = true,
     useGroupedQualitySelector: Boolean = false,
+    highFrameRateHidden: Boolean = false,
+    streamSizes: Map<String, Long> = emptyMap(),
+    onStreamOnline: (() -> Unit)? = null,
     onSheetProgressChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -158,15 +166,19 @@ fun SettingsMenuDialog(
                         },
                         onCastClick = { leaveFor(onCastClick) },
                         onPipClick = { sheetState.dismiss(onPipClick) },
+                        onOpenInPlayer = onOpenInPlayer?.let { open -> { sheetState.dismiss(open) } },
                         onSleepTimerClick = { leaveFor(onSleepTimerClick) },
                         onStatsForNerds = { leaveFor(onStatsForNerds) },
                         onLoopToggle = onLoopToggle,
                         onAutoplayToggle = onAutoplayToggle,
                         onSkipSilenceToggle = onSkipSilenceToggle,
                         onVolumeNormalizationToggle = onVolumeNormalizationToggle,
+                        onStableVolumeToggle = onStableVolumeToggle,
                         onAmbientModeToggle = onAmbientModeToggle,
                         ambientGlowEnabled = ambientGlowEnabled,
                         onAmbientGlowToggle = onAmbientGlowToggle,
+                        zoomToFillEnabled = zoomToFillEnabled,
+                        onZoomToFillToggle = onZoomToFillToggle,
                         sponsorBlockSegmentCount = sponsorBlockSegmentCount,
                         sponsorBlockOffForVideo = sponsorBlockOffForVideo,
                         onSponsorBlockToggle = onSponsorBlockToggle,
@@ -177,6 +189,8 @@ fun SettingsMenuDialog(
                         sphericalMotionEnabled = sphericalMotionEnabled,
                         onSphericalMotionToggle = onSphericalMotionToggle,
                         sphericalDragSpeed = sphericalDragSpeed,
+                        onSaveFrame =
+                            onSaveFrame?.let { save -> { sheetState.dismiss(save) } },
                     )
                 }
 
@@ -186,10 +200,19 @@ fun SettingsMenuDialog(
                         currentQuality = playerState.currentQuality,
                         currentQualityKey = playerState.currentQualityKey,
                         useGroupedQualitySelector = useGroupedQualitySelector,
+                        highFrameRateHidden = highFrameRateHidden,
+                        streamSizes = streamSizes,
                         onQualitySelected = {
                             onQualitySelected(it)
                             sheetState.dismiss()
                         },
+                        onStreamOnline =
+                            onStreamOnline?.let { stream ->
+                                {
+                                    stream()
+                                    sheetState.dismiss()
+                                }
+                            },
                     )
                 }
 

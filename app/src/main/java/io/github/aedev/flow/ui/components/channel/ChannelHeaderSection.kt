@@ -43,6 +43,10 @@ import io.github.aedev.flow.ui.components.shared.FlowNoteCard
 import io.github.aedev.flow.ui.components.shared.FlowNoticeBanner
 import io.github.aedev.flow.ui.components.shared.FlowSubscribeButton
 import io.github.aedev.flow.ui.components.shared.FullSizeImageDialog
+import io.github.aedev.flow.ui.components.shared.MediaStudioButton
+import io.github.aedev.flow.ui.components.shared.StudioLinks
+import io.github.aedev.flow.ui.components.shared.isOwnChannel
+import io.github.aedev.flow.ui.components.shared.rememberBellCoverage
 import io.github.aedev.flow.ui.pixel.CircleShape
 import io.github.aedev.flow.ui.theme.extendedColors
 import io.github.aedev.flow.utils.ThumbnailUrlResolver
@@ -62,6 +66,8 @@ internal fun ChannelHeaderSection(
     onEditNote: (() -> Unit)?,
     aiVerdict: AiVerdict = AiVerdict.NONE,
     onShowAiChannel: () -> Unit = {},
+    downloadsNewUploads: Boolean? = null,
+    onDownloadNewUploadsChange: (Boolean) -> Unit = {},
 ) {
     val bannerUrl = remember(header.bannerUrl) { ThumbnailUrlResolver.resolveChannelBanner(header.bannerUrl, targetWidth = 2048) }
     var showFullSizeAvatar by remember(header.id) { mutableStateOf(false) }
@@ -105,15 +111,25 @@ internal fun ChannelHeaderSection(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            FlowSubscribeButton(
-                isSubscribed = isSubscribed,
-                isNotificationsEnabled = isNotificationsEnabled,
-                onSubscribeClick = onSubscribeClick,
-                onUnsubscribeClick = onUnsubscribeClick,
-                onNotificationChange = onNotificationChange,
-                onManageGroups = onManageGroups,
-                onAddNote = onEditNote,
-            )
+            if (isOwnChannel(header.id)) {
+                MediaStudioButton(
+                    label = stringResource(R.string.auth_studio_manage_videos),
+                    url = StudioLinks.channelVideos(header.id),
+                )
+            } else {
+                FlowSubscribeButton(
+                    isSubscribed = isSubscribed,
+                    isNotificationsEnabled = isNotificationsEnabled,
+                    onSubscribeClick = onSubscribeClick,
+                    onUnsubscribeClick = onUnsubscribeClick,
+                    onNotificationChange = onNotificationChange,
+                    bellCoverage = rememberBellCoverage(header.id),
+                    downloadsNewUploads = downloadsNewUploads,
+                    onDownloadNewUploadsChange = onDownloadNewUploadsChange,
+                    onManageGroups = onManageGroups,
+                    onAddNote = onEditNote,
+                )
+            }
         }
 
         Column(

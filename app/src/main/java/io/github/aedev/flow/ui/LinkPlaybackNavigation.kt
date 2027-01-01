@@ -26,7 +26,6 @@ import io.github.aedev.flow.utils.LinkStart
 /** Routes a link from another app opens to start playback; each plays, then leaves at once. */
 internal fun NavGraphBuilder.linkPlaybackRoutes(
     navController: NavHostController,
-    currentRoute: MutableState<String>,
     playerViewModel: VideoPlayerViewModel,
     playerUiStateResult: State<VideoPlayerUiState>,
     playerSheetState: PlayerDraggableState,
@@ -47,7 +46,6 @@ internal fun NavGraphBuilder.linkPlaybackRoutes(
                 },
             ),
     ) { backStackEntry ->
-        currentRoute.value = "musicPlayer"
         val musicPlayerViewModel = sharedMusicPlayerViewModel()
         val links: LinkedPlaylistViewModel = hiltViewModel()
         val videoId = backStackEntry.arguments?.getString(MUSIC_PLAYER_ROUTE_ARG).orEmpty()
@@ -84,7 +82,7 @@ internal fun NavGraphBuilder.linkPlaybackRoutes(
         LaunchedEffect(playlistId, videoId) {
             val queue = links.videoQueue(playlistId, videoId)
             if (queue != null) {
-                playerViewModel.playPlaylist(queue.items, queue.startIndex, queue.title)
+                playerViewModel.playPlaylist(queue.items, queue.startIndex, queue.title, more = queue.more)
             } else {
                 playerViewModel.playVideo(linkedVideo(videoId), startPositionMs = LinkStart.take(videoId))
             }
@@ -93,8 +91,32 @@ internal fun NavGraphBuilder.linkPlaybackRoutes(
         }
     }
 
+    // A `watch_videos` link: its videos play as the untitled list YouTube makes of them, then this route leaves.
     composable(
-        route = "player/{videoId}",
+        route = LINKED_VIDEOS_ROUTE_PATTERN,
+        arguments = listOf(navArgument(LINKED_VIDEOS_ARG) { type = NavType.StringType }),
+    ) { backStackEntry ->
+        val videoIds =
+            backStackEntry.arguments
+                ?.getString(LINKED_VIDEOS_ARG)
+                .orEmpty()
+                .split(',')
+                .filter(String::isNotEmpty)
+        val links: LinkedPlaylistViewModel = hiltViewModel()
+
+        LaunchedEffect(videoIds) {
+            val queue = links.videoListQueue(videoIds)
+            when {
+                queue != null -> playerViewModel.playPlaylist(queue.items, queue.startIndex, queue.title, more = queue.more)
+                videoIds.isNotEmpty() -> playerViewModel.playVideo(linkedVideo(videoIds.first()))
+            }
+            withFrameNanos { }
+            navController.popTransientRouteOrNavigateStart(defaultStartRoute)
+        }
+    }
+
+    composable(
+        route = PLAYER_ROUTE_PATTERN,
         arguments = listOf(navArgument("videoId") { type = NavType.StringType }),
     ) { backStackEntry ->
         val videoId = backStackEntry.arguments?.getString("videoId")
@@ -129,12 +151,17 @@ internal fun NavGraphBuilder.linkPlaybackRoutes(
 
 private const val LINKED_PLAYLIST_ARG = "playlistId"
 private const val LINKED_VIDEO_ARG = "videoId"
-private const val LINKED_PLAYLIST_ROUTE_PATTERN = "linkedPlaylist/{$LINKED_PLAYLIST_ARG}/{$LINKED_VIDEO_ARG}"
+private const val LINKED_VIDEOS_ARG = "videoIds"
+internal const val LINKED_VIDEOS_ROUTE_PATTERN = "linkedVideos/{$LINKED_VIDEOS_ARG}"
+internal const val PLAYER_ROUTE_PATTERN = "player/{videoId}"
+internal const val LINKED_PLAYLIST_ROUTE_PATTERN = "linkedPlaylist/{$LINKED_PLAYLIST_ARG}/{$LINKED_VIDEO_ARG}"
 
 internal fun linkedPlaylistRoute(
     playlistId: String,
     videoId: String,
 ): String = "linkedPlaylist/${Uri.encode(playlistId)}/${Uri.encode(videoId)}"
+
+internal fun linkedVideosRoute(videoIds: List<String>): String = "linkedVideos/${Uri.encode(videoIds.joinToString(","))}"
 
 /** A video known only by the id a link carries; the player fills in the rest as it loads. */
 internal fun linkedVideo(videoId: String) =
@@ -147,6 +174,7 @@ internal fun linkedVideo(videoId: String) =
         duration = 0,
         viewCount = 0L,
         uploadDate = "",
+        timestamp = 0L,
         description = "",
         channelThumbnailUrl = "",
     )

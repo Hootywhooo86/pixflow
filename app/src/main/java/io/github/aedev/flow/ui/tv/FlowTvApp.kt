@@ -25,6 +25,7 @@ import androidx.navigation.compose.rememberNavController
 import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.player.EnhancedMusicPlayerManager
 import io.github.aedev.flow.player.GlobalPlayerState
+import io.github.aedev.flow.player.queue.QueuePageSource
 import io.github.aedev.flow.ui.components.music.common.ProvideMusicPlaybackState
 import io.github.aedev.flow.ui.components.music.sheet.LocalMusicMenus
 import io.github.aedev.flow.ui.components.music.sheet.MusicMenuSheets
@@ -37,11 +38,8 @@ import io.github.aedev.flow.ui.components.shared.LocalFlowSheetPresenter
 import io.github.aedev.flow.ui.mediaNavigationLocals
 import io.github.aedev.flow.ui.screens.home.HomeViewModel
 import io.github.aedev.flow.ui.screens.music.MusicPlayerViewModel
-import io.github.aedev.flow.ui.screens.music.MusicViewModel
 import io.github.aedev.flow.ui.screens.player.VideoPlayerViewModel
 import io.github.aedev.flow.ui.screens.playon.PlayOnHost
-import io.github.aedev.flow.ui.screens.search.SearchViewModel
-import io.github.aedev.flow.ui.screens.subscriptions.SubscriptionsViewModel
 import io.github.aedev.flow.ui.tv.components.TvSheetPresenter
 import io.github.aedev.flow.ui.tv.music.TvMusicNowPlaying
 import io.github.aedev.flow.ui.tv.navigation.TvMediaNavigator
@@ -61,9 +59,6 @@ fun FlowTvApp(
     val activity = context as ComponentActivity
     val homeViewModel: HomeViewModel = hiltViewModel(activity)
     val playerViewModel: VideoPlayerViewModel = hiltViewModel(activity)
-    val subscriptionsViewModel: SubscriptionsViewModel = hiltViewModel(activity)
-    val searchViewModel: SearchViewModel = hiltViewModel(activity)
-    val musicViewModel: MusicViewModel = hiltViewModel(activity)
     val musicPlayerViewModel: MusicPlayerViewModel = hiltViewModel(activity)
     val shellViewModel: TvShellViewModel = hiltViewModel(activity)
     val navigation by shellViewModel.navigation.collectAsStateWithLifecycle()
@@ -91,17 +86,24 @@ fun FlowTvApp(
         playerViewModel.playVideo(video)
     }
 
+    fun playFromHistory(video: Video) {
+        returnFocus.key = video.id
+        EnhancedMusicPlayerManager.pause()
+        playerViewModel.playFromHistory(video)
+    }
+
     fun playPlaylist(
         videos: List<Video>,
         startIndex: Int,
         title: String,
         shuffle: Boolean,
+        more: QueuePageSource? = null,
     ) {
         val start = videos.getOrNull(startIndex) ?: return
         returnFocus.key = start.id
         EnhancedMusicPlayerManager.pause()
         GlobalPlayerState.setCurrentVideo(start)
-        playerViewModel.playPlaylist(videos, startIndex, title, shuffle)
+        playerViewModel.playPlaylist(videos, startIndex, title, shuffle, more)
     }
 
     // Metadata is resolved by playVideo -> loadVideoInfo; the stub only seeds the id.
@@ -118,6 +120,7 @@ fun FlowTvApp(
             duration = 0,
             viewCount = 0L,
             uploadDate = "",
+            timestamp = 0L,
             isShort = short,
         ),
     )
@@ -186,11 +189,9 @@ fun FlowTvApp(
                                 navigation = tvNavigation,
                                 navController = navController,
                                 homeViewModel = homeViewModel,
-                                musicViewModel = musicViewModel,
                                 musicPlayerViewModel = musicPlayerViewModel,
-                                subscriptionsViewModel = subscriptionsViewModel,
-                                searchViewModel = searchViewModel,
                                 onPlayVideo = ::play,
+                                onPlayFromHistory = ::playFromHistory,
                                 onPlayPlaylist = ::playPlaylist,
                                 onPlayVideoId = { playById(it) },
                                 activeMusicTrack = visibleMusicTrack,

@@ -1,6 +1,7 @@
 package io.github.aedev.flow.discord
 
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -48,7 +49,7 @@ internal object KizzyGatewayProtocol {
                     add(
                         buildJsonObject {
                             put("name", activityName)
-                            put("type", if (payload.type == DiscordActivityType.LISTENING) 2 else 3)
+                            put("type", activityTypeId(payload.type))
                             put("details", payload.details)
                             put("state", payload.state)
                             put("application_id", applicationId)
@@ -59,6 +60,15 @@ internal object KizzyGatewayProtocol {
                                     buildJsonObject {
                                         payload.startTimestampSeconds?.let { put("start", it * 1_000L) }
                                         payload.endTimestampSeconds?.let { put("end", it * 1_000L) }
+                                    },
+                                )
+                            }
+                            if (payload.buttons.isNotEmpty()) {
+                                put("buttons", buildJsonArray { payload.buttons.forEach { add(JsonPrimitive(it.label)) } })
+                                put(
+                                    "metadata",
+                                    buildJsonObject {
+                                        put("button_urls", buildJsonArray { payload.buttons.forEach { add(JsonPrimitive(it.url)) } })
                                     },
                                 )
                             }
@@ -89,4 +99,13 @@ internal object KizzyGatewayProtocol {
             )
         }.toString()
     }
+
+    /** Discord's activity type numbers: 0 playing, 2 listening, 3 watching, 5 competing. */
+    private fun activityTypeId(type: DiscordActivityType): Int =
+        when (type) {
+            DiscordActivityType.PLAYING -> 0
+            DiscordActivityType.LISTENING -> 2
+            DiscordActivityType.WATCHING -> 3
+            DiscordActivityType.COMPETING -> 5
+        }
 }

@@ -9,12 +9,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Resources
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
 import android.util.Rational
+import android.view.View
 import androidx.annotation.RequiresApi
 import io.github.aedev.flow.MainActivity
 import io.github.aedev.flow.R
@@ -31,6 +33,10 @@ object PictureInPictureHelper {
     const val ACTION_NEXT = "io.github.aedev.flow.action.PIP_NEXT"
     const val ACTION_CLOSE = "io.github.aedev.flow.action.PIP_CLOSE"
     const val ACTION_BACKGROUND = "io.github.aedev.flow.action.PIP_BACKGROUND"
+    const val ACTION_REPLAY = "io.github.aedev.flow.action.PIP_REPLAY"
+    const val ACTION_RETRY = "io.github.aedev.flow.action.PIP_RETRY"
+    const val ACTION_REWIND = "io.github.aedev.flow.action.PIP_REWIND"
+    const val ACTION_FORWARD = "io.github.aedev.flow.action.PIP_FORWARD"
 
     private const val REQUEST_CODE_PLAY = 1
     private const val REQUEST_CODE_PAUSE = 2
@@ -38,6 +44,10 @@ object PictureInPictureHelper {
     private const val REQUEST_CODE_NEXT = 4
     private const val REQUEST_CODE_CLOSE = 5
     private const val REQUEST_CODE_BACKGROUND = 6
+    private const val REQUEST_CODE_REPLAY = 7
+    private const val REQUEST_CODE_RETRY = 8
+    private const val REQUEST_CODE_REWIND = 9
+    private const val REQUEST_CODE_FORWARD = 10
     private const val ACTION_PICTURE_IN_PICTURE_SETTINGS = "android.settings.PICTURE_IN_PICTURE_SETTINGS"
 
     /** The video player view's bounds in the window; the PiP source hint is the video's part of it. */
@@ -93,6 +103,24 @@ object PictureInPictureHelper {
 
     internal fun setVideoHasNext(hasNext: Boolean) {
         videoHasNext = hasNext
+    }
+
+    /** Published by the video player: Play does nothing on an ended or failed video. */
+    @Volatile
+    internal var videoStop: PipStop? = null
+        private set
+
+    internal fun setVideoStop(stop: PipStop?) {
+        videoStop = stop
+    }
+
+    /** Published by the video player: how far rewind and forward jump, or null while the window has neither. */
+    @Volatile
+    internal var videoSeekSeconds: Int? = null
+        private set
+
+    internal fun setVideoSeekSeconds(seconds: Int?) {
+        videoSeekSeconds = seconds
     }
 
     @Volatile
@@ -312,8 +340,16 @@ object PictureInPictureHelper {
 
         val maxActions = (context as? Activity)?.maxNumPictureInPictureActions ?: Int.MAX_VALUE
         val actions =
-            pipActionSpecs(isPlaying, navigation, maxActions, offerBackground, videoHasNext)
-                .map { createRemoteAction(context, it) }
+            pipActionSpecs(
+                isPlaying = isPlaying,
+                navigation = navigation,
+                maxActions = maxActions,
+                offerBackground = offerBackground,
+                videoHasNext = videoHasNext,
+                videoStop = videoStop,
+                systemRtl = Resources.getSystem().configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL,
+                seekButtons = videoSeekSeconds != null,
+            ).map { createRemoteAction(context, it) }
 
         val builder =
             PictureInPictureParams
@@ -321,13 +357,17 @@ object PictureInPictureHelper {
                 .setAspectRatio(aspectRatio)
                 .setActions(actions)
 
-        videoViewBounds
+        // A reel fills the window; videoViewBounds belongs to the video player, wherever it sits.
+        val hintArea = if (navigation != null) (context as? Activity)?.windowBounds() else videoViewBounds
+        hintArea
             ?.let { pipSourceBounds(it, safeAspectRatio) }
             ?.let { builder.setSourceRectHint(android.graphics.Rect(it.left, it.top, it.right, it.bottom)) }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setAutoEnterEnabled(autoEnterEnabled)
-            builder.setSeamlessResizeEnabled(false)
+            // The documented setting for video. With false the window crossfades snapshots, and the
+            // live picture froze for up to 0.6 s after entering in an A/B on the API 37 emulator.
+            builder.setSeamlessResizeEnabled(true)
         }
         isAutoEnterArmed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && autoEnterEnabled
 
@@ -339,12 +379,13 @@ object PictureInPictureHelper {
         context: Context,
         spec: PipActionSpec,
     ): RemoteAction {
-        val (iconResId, titleResId, action, requestCode) =
+        val seekSeconds = videoSeekSeconds ?: VideoSessionControls.DEFAULT_SEEK_STEP_SECONDS
+        val (iconResId, title, action, requestCode) =
             when (spec.control) {
                 PipControl.BACKGROUND -> {
                     PipButton(
                         R.drawable.ic_pip_listen_background,
-                        R.string.pip_listen_in_background,
+                        context.getString(R.string.pip_listen_in_background),
                         ACTION_BACKGROUND,
                         REQUEST_CODE_BACKGROUND,
                     )
@@ -353,25 +394,50 @@ object PictureInPictureHelper {
                 PipControl.PREVIOUS -> {
                     PipButton(
                         R.drawable.ic_previous,
-                        R.string.previous,
+                        context.getString(R.string.previous),
                         ACTION_PREVIOUS,
                         REQUEST_CODE_PREVIOUS,
                     )
                 }
 
+                PipControl.REWIND -> {
+                    PipButton(
+                        VideoSessionControls.seekDrawables(seekSeconds).back,
+                        context.resources.getQuantityString(R.plurals.video_notification_seek_back, seekSeconds, seekSeconds),
+                        ACTION_REWIND,
+                        REQUEST_CODE_REWIND,
+                    )
+                }
+
+                PipControl.FORWARD -> {
+                    PipButton(
+                        VideoSessionControls.seekDrawables(seekSeconds).forward,
+                        context.resources.getQuantityString(R.plurals.video_notification_seek_forward, seekSeconds, seekSeconds),
+                        ACTION_FORWARD,
+                        REQUEST_CODE_FORWARD,
+                    )
+                }
+
                 PipControl.PLAY -> {
-                    PipButton(R.drawable.ic_play, R.string.play, ACTION_PLAY, REQUEST_CODE_PLAY)
+                    PipButton(R.drawable.ic_play, context.getString(R.string.play), ACTION_PLAY, REQUEST_CODE_PLAY)
                 }
 
                 PipControl.PAUSE -> {
-                    PipButton(R.drawable.ic_pause, R.string.pause, ACTION_PAUSE, REQUEST_CODE_PAUSE)
+                    PipButton(R.drawable.ic_pause, context.getString(R.string.pause), ACTION_PAUSE, REQUEST_CODE_PAUSE)
+                }
+
+                PipControl.REPLAY -> {
+                    PipButton(R.drawable.ic_replay, context.getString(R.string.player_replay), ACTION_REPLAY, REQUEST_CODE_REPLAY)
+                }
+
+                PipControl.RETRY -> {
+                    PipButton(R.drawable.ic_widget_refresh, context.getString(R.string.retry), ACTION_RETRY, REQUEST_CODE_RETRY)
                 }
 
                 PipControl.NEXT -> {
-                    PipButton(R.drawable.ic_next, R.string.next, ACTION_NEXT, REQUEST_CODE_NEXT)
+                    PipButton(R.drawable.ic_next, context.getString(R.string.next), ACTION_NEXT, REQUEST_CODE_NEXT)
                 }
             }
-        val title = context.getString(titleResId)
         val intent =
             Intent(action).apply {
                 setPackage(context.packageName)
@@ -398,9 +464,15 @@ object PictureInPictureHelper {
         ).apply { isEnabled = spec.enabled }
     }
 
+    private fun Activity.windowBounds(): PipBounds? =
+        window
+            ?.decorView
+            ?.takeIf { it.width > 0 && it.height > 0 }
+            ?.let { PipBounds(0, 0, it.width, it.height) }
+
     private data class PipButton(
         val iconResId: Int,
-        val titleResId: Int,
+        val title: String,
         val action: String,
         val requestCode: Int,
     )
@@ -415,6 +487,9 @@ object PictureInPictureHelper {
         onNext: () -> Unit = {},
         onClose: () -> Unit = {},
         onBackground: () -> Unit = {},
+        onReplay: () -> Unit = {},
+        onRetry: () -> Unit = {},
+        onSeek: (forward: Boolean) -> Unit = {},
     ): BroadcastReceiver =
         object : BroadcastReceiver() {
             override fun onReceive(
@@ -428,6 +503,10 @@ object PictureInPictureHelper {
                     ACTION_NEXT -> onNext()
                     ACTION_CLOSE -> onClose()
                     ACTION_BACKGROUND -> onBackground()
+                    ACTION_REPLAY -> onReplay()
+                    ACTION_RETRY -> onRetry()
+                    ACTION_REWIND -> onSeek(false)
+                    ACTION_FORWARD -> onSeek(true)
                 }
             }
         }
@@ -443,5 +522,9 @@ object PictureInPictureHelper {
             addAction(ACTION_NEXT)
             addAction(ACTION_CLOSE)
             addAction(ACTION_BACKGROUND)
+            addAction(ACTION_REPLAY)
+            addAction(ACTION_RETRY)
+            addAction(ACTION_REWIND)
+            addAction(ACTION_FORWARD)
         }
 }

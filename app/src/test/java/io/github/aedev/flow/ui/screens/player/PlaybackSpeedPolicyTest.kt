@@ -5,8 +5,8 @@ import org.junit.Test
 
 class PlaybackSpeedPolicyTest {
     @Test
-    fun `with every option off the speed is left alone`() {
-        assertThat(PlaybackSpeedPolicy.decide(isMusic = true, null, false, false, 1.5f)).isEqualTo(SpeedDecision.Keep)
+    fun `with every option off a video starts at normal speed`() {
+        assertThat(PlaybackSpeedPolicy.decide(isMusic = true, null, false, false, 1.5f)).isEqualTo(SpeedDecision.Normal)
     }
 
     @Test
@@ -30,5 +30,12 @@ class PlaybackSpeedPolicyTest {
         assertThat(PlaybackSpeedPolicy.isMusic(null, "Music", false)).isTrue()
         assertThat(PlaybackSpeedPolicy.isMusic(null, null, true)).isTrue()
         assertThat(PlaybackSpeedPolicy.isMusic(null, "Gaming", false)).isFalse()
+    }
+
+    @Test
+    fun `a podcast episode is not music, even opened in the music player`() {
+        assertThat(PlaybackSpeedPolicy.isMusic("MUSIC_VIDEO_TYPE_PODCAST_EPISODE", null, true)).isFalse()
+        assertThat(PlaybackSpeedPolicy.isMusic("MUSIC_VIDEO_TYPE_PODCAST_EPISODE", "Music", false)).isFalse()
+        assertThat(PlaybackSpeedPolicy.isMusic("MUSIC_VIDEO_TYPE_ATV", null, false)).isTrue()
     }
 }

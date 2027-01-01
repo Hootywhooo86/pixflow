@@ -4,6 +4,7 @@ import io.github.aedev.flow.data.local.VideoCodec
 import io.github.aedev.flow.ui.screens.settings.playback.parseSpeedInput
 import io.github.aedev.flow.ui.screens.settings.playback.parseSpeedPresets
 import io.github.aedev.flow.ui.screens.settings.playback.serializeSpeedPresets
+import io.github.aedev.flow.ui.screens.settings.quality.codecChoices
 import io.github.aedev.flow.ui.screens.settings.quality.fallbackAfterPreferredChange
 import io.github.aedev.flow.ui.screens.settings.quality.fallbackCodecs
 import org.junit.Assert.assertEquals
@@ -17,6 +18,14 @@ class QualityAndPlaybackOptionsTest {
         assertFalse(VideoCodec.AV1 in fallbackCodecs(VideoCodec.AV1))
         assertEquals(VideoCodec.AUTO, fallbackAfterPreferredChange(VideoCodec.VP9, VideoCodec.VP9))
         assertEquals(VideoCodec.H264, fallbackAfterPreferredChange(VideoCodec.VP9, VideoCodec.H264))
+    }
+
+    @Test
+    fun `AV1 is listed only when the device plays it or while it is the choice`() {
+        assertFalse(VideoCodec.AV1 in codecChoices(playsAv1 = false, selected = VideoCodec.H264))
+        assertEquals(VideoCodec.entries, codecChoices(playsAv1 = true, selected = VideoCodec.H264))
+        assertEquals(VideoCodec.entries, codecChoices(playsAv1 = false, selected = VideoCodec.AV1))
+        assertFalse(VideoCodec.AV1 in fallbackCodecs(VideoCodec.VP9, codecChoices(playsAv1 = false, selected = VideoCodec.AUTO)))
     }
 
     @Test

@@ -3,6 +3,7 @@
 package io.github.aedev.flow.ui.screens.update
 
 import android.text.format.Formatter
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.DoNotDisturbOn
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.MoreVert
@@ -104,6 +106,11 @@ fun UpdateScreen(
                                 viewModel.skip()
                                 onClose()
                             },
+                            onStopOpeningAtLaunch = {
+                                viewModel.stopOpeningAtLaunch()
+                                Toast.makeText(context, R.string.update_page_launch_off_toast, Toast.LENGTH_SHORT).show()
+                                onClose()
+                            },
                             onOpenGitHub = { uriHandler.openUri(release.pageUrl) },
                         )
                     }
@@ -115,10 +122,19 @@ fun UpdateScreen(
                 UpdateActionBar(
                     stage = state.stage,
                     onPrimary = {
-                        if (state.stage == UpdateStage.NeedsPermission) {
-                            runCatching { context.startActivity(viewModel.installPermissionIntent()) }
-                        } else {
-                            viewModel.primaryAction()
+                        val confirmation = if (state.stage == UpdateStage.Confirming) viewModel.confirmationIntent() else null
+                        when {
+                            state.stage == UpdateStage.NeedsPermission -> {
+                                runCatching { context.startActivity(viewModel.installPermissionIntent()) }
+                            }
+
+                            confirmation != null -> {
+                                runCatching { context.startActivity(confirmation) }.onFailure { viewModel.primaryAction() }
+                            }
+
+                            else -> {
+                                viewModel.primaryAction()
+                            }
                         }
                     },
                     onSecondary = { if (state.stage is UpdateStage.Downloading) viewModel.cancelDownload() else onClose() },
@@ -195,6 +211,7 @@ private fun StageNotice(stage: UpdateStage) {
     val (icon, text) =
         when (stage) {
             UpdateStage.NeedsPermission -> Icons.Outlined.Shield to R.string.update_permission_notice
+            UpdateStage.Confirming -> Icons.Outlined.Shield to R.string.update_confirm_notice
             is UpdateStage.Failed -> Icons.Outlined.ErrorOutline to stage.reason.messageRes()
             else -> return
         }
@@ -218,13 +235,18 @@ private fun UpdateFailure.messageRes(): Int =
         UpdateFailure.STORAGE -> R.string.update_failed_storage
         UpdateFailure.CHECKSUM -> R.string.update_failed_checksum
         UpdateFailure.PACKAGE -> R.string.update_failed_package
+        UpdateFailure.SIGNATURE -> R.string.update_failed_signature
         UpdateFailure.INSTALL -> R.string.update_failed_install
+        UpdateFailure.CONFLICT -> R.string.update_failed_conflict
+        UpdateFailure.INCOMPATIBLE -> R.string.update_failed_incompatible
+        UpdateFailure.BLOCKED -> R.string.update_failed_blocked
     }
 
 @Composable
 private fun UpdateMenu(
     enabled: Boolean,
     onSkip: () -> Unit,
+    onStopOpeningAtLaunch: () -> Unit,
     onOpenGitHub: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -239,6 +261,14 @@ private fun UpdateMenu(
                 onClick = {
                     open = false
                     onSkip()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.update_dont_open_at_launch)) },
+                leadingIcon = { Icon(Icons.Outlined.DoNotDisturbOn, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onStopOpeningAtLaunch()
                 },
             )
             DropdownMenuItem(

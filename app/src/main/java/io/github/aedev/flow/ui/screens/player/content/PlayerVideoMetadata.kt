@@ -11,7 +11,6 @@ import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.data.model.VideoCollaborator
 import io.github.aedev.flow.data.model.needsCollaboratorResolution
 import io.github.aedev.flow.data.model.toVideo
-import io.github.aedev.flow.data.model.uploadDateMillis
 import io.github.aedev.flow.data.repository.VideoCollaboratorResolver
 import io.github.aedev.flow.ui.components.rememberDeArrowResult
 import io.github.aedev.flow.ui.components.shared.card.LocalVideoCardPreferences
@@ -19,7 +18,6 @@ import io.github.aedev.flow.ui.components.shared.card.rememberKnownOriginalTitle
 import io.github.aedev.flow.ui.components.shared.rememberDateDisplaySettings
 import io.github.aedev.flow.ui.screens.player.state.VideoPlayerUiState
 import io.github.aedev.flow.utils.DateContext
-import org.schabi.newpipe.extractor.stream.StreamType
 
 /**
  * Display values derived from the played [Video] and the loaded stream info.
@@ -40,9 +38,7 @@ internal fun rememberPlayerVideoMetadata(
     deArrowEnabled: Boolean,
     context: Context,
 ): PlayerVideoMetadata {
-    val deArrowResult = rememberDeArrowResult(video, deArrowEnabled, useRandomFrame = false)
-    val cachedOriginal = rememberKnownOriginalTitle(video.id, LocalVideoCardPreferences.current.originalTitlesEnabled)
-    val resolvedVideoTitle = deArrowResult?.title ?: cachedOriginal ?: video.title
+    val resolvedVideoTitle = rememberResolvedVideoTitle(video, deArrowEnabled)
     val needsCollaboratorResolution = video.needsCollaboratorResolution()
     val resolvedCollaborators by produceState(
         initialValue = video.collaborators,
@@ -85,4 +81,15 @@ internal fun rememberPlayerVideoMetadata(
         streamUploadDate = streamUploadDate,
         dialogVideo = dialogVideo,
     )
+}
+
+/** The title the watch page shows: DeArrow's, then a known original, then YouTube's. */
+@Composable
+internal fun rememberResolvedVideoTitle(
+    video: Video,
+    deArrowEnabled: Boolean,
+): String {
+    val deArrowResult = rememberDeArrowResult(video, deArrowEnabled, useRandomFrame = false)
+    val cachedOriginal = rememberKnownOriginalTitle(video.id, LocalVideoCardPreferences.current.originalTitlesEnabled)
+    return deArrowResult?.title ?: cachedOriginal ?: video.title
 }

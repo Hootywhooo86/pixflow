@@ -20,7 +20,10 @@ internal enum class ShortsSettingsPage {
     Main,
     Quality,
     Speed,
+    PlaybackMode,
     Audio,
+    Captions,
+    CaptionStyle,
 }
 
 /**

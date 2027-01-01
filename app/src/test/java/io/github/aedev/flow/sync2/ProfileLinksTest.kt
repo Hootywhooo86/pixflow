@@ -13,6 +13,7 @@ import io.github.aedev.flow.sync2.data.LinkedDatabase
 import io.github.aedev.flow.sync2.data.ProfileNameRow
 import io.github.aedev.flow.sync2.engine.Session
 import io.github.aedev.flow.sync2.engine.collectGarbage
+import io.github.aedev.flow.sync2.engine.push
 import io.github.aedev.flow.sync2.engine.writeSnapshot
 import io.github.aedev.flow.sync2.store.StorePaths
 import kotlinx.coroutines.test.runTest
@@ -150,7 +151,14 @@ class ProfileLinksTest {
             val dbB = g.deviceDb()
             readAll(dbB, Session.open(dbB, g.store, g.b), setOf(LINK))
             val b = Session.open(dbB, g.store, g.b)
-            val snapshot = checkNotNull(b.startReading(other))
+            val snapshot = HashMap<String, MutableList<IncomingBatch>>()
+            assertTrue(
+                b.startReading(other) { read ->
+                    read.forEach { (did, batches) ->
+                        snapshot.getOrPut(did) { ArrayList() } += batches
+                    }
+                },
+            )
             assertEquals(listOf("aaaaaaaaaaa"), ids(snapshot[SyncBytes.toHex(g.a.did)], other))
             val caught = readAll(dbB, b, setOf(LINK, other)).batches[SyncBytes.toHex(g.a.did)]
             assertEquals(listOf("bbbbbbbbbbb"), ids(caught, other))

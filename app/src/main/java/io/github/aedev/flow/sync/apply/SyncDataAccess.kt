@@ -6,13 +6,13 @@ import io.github.aedev.flow.data.audio.eq.EqStateJson
 import io.github.aedev.flow.data.audio.eq.EqualizerRepository
 import io.github.aedev.flow.data.local.LikedVideosRepository
 import io.github.aedev.flow.data.local.PlayerPreferences
+import io.github.aedev.flow.data.local.PlaylistCoverStore
 import io.github.aedev.flow.data.local.SubscriptionRepository
 import io.github.aedev.flow.data.local.dao.PlaylistDao
 import io.github.aedev.flow.data.local.dao.SubscriptionGroupDao
 import io.github.aedev.flow.data.local.dao.VideoDao
 import io.github.aedev.flow.data.local.dao.WatchHistoryDao
 import io.github.aedev.flow.data.local.entity.NoteEntity
-import io.github.aedev.flow.data.local.readHistory
 import io.github.aedev.flow.data.localmedia.LocalMediaIds
 import io.github.aedev.flow.sync.canonical.CanonicalLike
 import io.github.aedev.flow.sync.canonical.CanonicalNote
@@ -51,15 +51,35 @@ class SyncDataAccess
         private val noteDao: io.github.aedev.flow.data.local.dao.NoteDao,
         private val subscriptions: SubscriptionRepository,
         private val equalizer: EqualizerRepository,
+        private val playlistCovers: PlaylistCoverStore,
     ) {
         private val likedVideos: LikedVideosRepository by lazy { LikedVideosRepository.getInstance(context) }
         private val playerPrefs: PlayerPreferences by lazy { PlayerPreferences(context) }
 
         // --- watch history ---
 
-        suspend fun readWatchHistory(node: String): List<CanonicalWatchHistory> =
-            watchHistoryDao
-                .readHistory(isLocal = 0) // device-local media files don't sync
+        /** Up to [limit] synced rows after [afterVideoId], in id order; device-local media files don't sync. */
+        suspend fun readWatchHistoryPage(
+            node: String,
+            afterVideoId: String,
+            limit: Int,
+        ): List<CanonicalWatchHistory> = watchHistoryDao.getSyncPage(afterVideoId, limit).map { WatchHistoryMapper.toCanonical(it, node) }
+
+        /** [readWatchHistoryPage] with only the ids. */
+        suspend fun readWatchHistoryKeys(
+            afterVideoId: String,
+            limit: Int,
+        ): List<String> = watchHistoryDao.getSyncKeyPage(afterVideoId, limit)
+
+        /** The synced rows of just [videoIds]; an id with no row is simply absent. */
+        suspend fun readWatchHistoryOf(
+            node: String,
+            videoIds: Collection<String>,
+        ): List<CanonicalWatchHistory> =
+            videoIds
+                .chunked(ID_BATCH)
+                .flatMap { watchHistoryDao.getEntries(it) }
+                .filterNot { it.isLocal }
                 .map { WatchHistoryMapper.toCanonical(it, node) }
 
         suspend fun writeWatchHistory(merged: List<CanonicalWatchHistory>) {
@@ -237,6 +257,7 @@ class SyncDataAccess
                         localId != PlaylistMapper.SAVED_SHORTS_ID
                     ) {
                         playlistDao.deletePlaylist(localId)
+                        playlistCovers.delete(localId)
                     }
                     continue
                 }
@@ -247,8 +268,8 @@ class SyncDataAccess
                 val mergedRefs = PlaylistMapper.toCrossRefs(cp, targetId)
                 val mergedVids = mergedRefs.map { it.videoId }.toSet()
                 // Remove refs no longer present, then upsert the merged set (positions updated).
-                for (ref in allRefs[targetId].orEmpty()) {
-                    if (ref.videoId !in mergedVids) playlistDao.removeVideoFromPlaylist(targetId, ref.videoId)
+                for (ref in PlaylistMapper.staleRefs(allRefs[targetId].orEmpty(), mergedVids)) {
+                    playlistDao.removeVideoFromPlaylist(targetId, ref.videoId)
                 }
                 for (ref in mergedRefs) playlistDao.insertPlaylistVideoCrossRef(ref)
             }
@@ -274,3 +295,6 @@ class SyncDataAccess
                 else -> "sync_${UUID.randomUUID()}"
             }
     }
+
+/** Ids per IN query, under SQLite's 999-variable limit on older Android. */
+private const val ID_BATCH = 500

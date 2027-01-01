@@ -14,7 +14,9 @@ object LyricsCacheManager {
     private const val MANUAL_SUFFIX = ".manual"
     private const val SYNC_OFFSET_SUFFIX = ".offset"
     private const val NO_LYRICS_SUFFIX = ".none"
+    private const val SOURCE_SUFFIX = ".source"
     private const val UNVERIFIED_MARKER = ".unverified-expired"
+    private const val WORD_SPACING_MARKER = ".word-spacing-rechecked"
     private const val WEEK_MS = 7 * 24 * 60 * 60 * 1000L
     private val lock = Any()
 
@@ -46,9 +48,11 @@ object LyricsCacheManager {
         context: Context,
         videoId: String,
         entries: List<LyricsEntry>,
+        source: String?,
     ) {
         try {
             getCacheFile(context, videoId).writeText(json.encodeToString(entries), Charsets.UTF_8)
+            sidecar(context, videoId, SOURCE_SUFFIX).run { if (source == null) delete() else writeText(source) }
             sidecar(context, videoId, NO_LYRICS_SUFFIX).delete()
             Log.d(TAG, "Successfully cached lyrics to disk for videoId: $videoId")
         } catch (e: Exception) {
@@ -61,13 +65,14 @@ object LyricsCacheManager {
         context: Context,
         videoId: String,
         entries: List<LyricsEntry>,
+        source: String? = null,
     ): Boolean {
         if (videoId.isBlank() || entries.isEmpty()) return false
 
         return withContext(Dispatchers.IO) {
             synchronized(lock) {
                 if (sidecar(context, videoId, MANUAL_SUFFIX).exists()) return@synchronized false
-                write(context, videoId, entries)
+                write(context, videoId, entries, source)
                 true
             }
         }
@@ -78,17 +83,31 @@ object LyricsCacheManager {
         context: Context,
         videoId: String,
         entries: List<LyricsEntry>,
+        source: String? = null,
     ) {
         if (videoId.isBlank() || entries.isEmpty()) return
 
         withContext(Dispatchers.IO) {
             synchronized(lock) {
-                write(context, videoId, entries)
+                write(context, videoId, entries, source)
                 runCatching { sidecar(context, videoId, MANUAL_SUFFIX).createNewFile() }
                     .onFailure { Log.e(TAG, "Failed to mark $videoId as picked by hand: ${it.message}") }
             }
         }
     }
+
+    /** Where the saved lyrics came from, or null when an older version saved them. */
+    suspend fun savedSource(
+        context: Context,
+        videoId: String,
+    ): String? =
+        withContext(Dispatchers.IO) {
+            synchronized(lock) {
+                runCatching { sidecar(context, videoId, SOURCE_SUFFIX).takeIf { it.exists() }?.readText() }
+                    .getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+            }
+        }
 
     suspend fun isManual(
         context: Context,
@@ -137,6 +156,7 @@ object LyricsCacheManager {
         withContext(Dispatchers.IO) {
             synchronized(lock) {
                 try {
+                    sidecar(context, videoId, SOURCE_SUFFIX).delete()
                     val file = getCacheFile(context, videoId)
                     if (file.exists()) {
                         file.delete()
@@ -247,17 +267,32 @@ object LyricsCacheManager {
     suspend fun recheckUnverifiedOnce(
         context: Context,
         keep: (List<LyricsEntry>) -> Boolean,
+    ) = expireOnce(context, UNVERIFIED_MARKER) { entries -> entries == null || !keep(entries) }
+
+    /**
+     * Older versions put a space at every syllable tag of word-synced lyrics ("Sur real"), and a
+     * word-synced copy is never looked at again on its own, so each one gets one look after updating.
+     */
+    suspend fun recheckWordSyncedOnce(
+        context: Context,
+        isWordSynced: (List<LyricsEntry>) -> Boolean,
+    ) = expireOnce(context, WORD_SPACING_MARKER) { entries -> entries != null && isWordSynced(entries) }
+
+    private suspend fun expireOnce(
+        context: Context,
+        markerName: String,
+        expire: (List<LyricsEntry>?) -> Boolean,
     ) {
         withContext(Dispatchers.IO) {
             synchronized(lock) {
                 runCatching {
-                    val dir = getCacheFile(context, UNVERIFIED_MARKER).parentFile ?: return@runCatching
-                    val marker = File(dir, UNVERIFIED_MARKER)
+                    val dir = getCacheFile(context, markerName).parentFile ?: return@runCatching
+                    val marker = File(dir, markerName)
                     if (marker.exists()) return@runCatching
                     dir.listFiles { file -> file.extension == "json" }.orEmpty().forEach { file ->
                         if (sidecar(context, file.nameWithoutExtension, MANUAL_SUFFIX).exists()) return@forEach
                         val entries = runCatching { json.decodeFromString<List<LyricsEntry>>(file.readText(Charsets.UTF_8)) }.getOrNull()
-                        if (entries == null || !keep(entries)) file.setLastModified(0L)
+                        if (expire(entries)) file.setLastModified(0L)
                     }
                     marker.createNewFile()
                 }.onFailure { Log.e(TAG, "Failed to expire old lyrics: ${it.message}") }

@@ -40,7 +40,7 @@ class DownloadSheetChoicesTest {
     )
 
     private fun qualities(vararg formats: Format) =
-        DownloadSheetChoices.qualities(DownloadStreamPolicy.buildDownloadVideoFormats(formats.toList()))
+        DownloadSheetChoices.qualities(DownloadStreamPolicy.buildDownloadVideoFormats(formats.toList(), sdk = 35))
 
     private val ladder =
         qualities(
@@ -86,6 +86,17 @@ class DownloadSheetChoicesTest {
         assertThat(DownloadSheetChoices.preselect(ladder, 360)?.height).isEqualTo(480)
         assertThat(DownloadSheetChoices.preselect(ladder, 0)?.height).isEqualTo(2160)
         assertThat(DownloadSheetChoices.preselect(emptyList(), 720)).isNull()
+    }
+
+    @Test
+    fun `an option the device can't play smoothly is passed over unless it was chosen`() {
+        val q1080 = ladder.first { it.height == 1080 }
+        val av1 = DownloadFormatOption("av1", hdr = false)
+        val smooth = { option: DownloadFormatOption -> option.codecKey == "h264" }
+
+        assertThat(DownloadSheetChoices.option(q1080, current = null, preferredCodec = "vp9", playsSmoothly = smooth))
+            .isEqualTo(DownloadFormatOption("h264", hdr = false))
+        assertThat(DownloadSheetChoices.option(q1080, current = av1, preferredCodec = null, playsSmoothly = smooth)).isEqualTo(av1)
     }
 
     @Test

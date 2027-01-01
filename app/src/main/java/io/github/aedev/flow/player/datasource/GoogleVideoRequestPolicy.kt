@@ -1,6 +1,8 @@
 package io.github.aedev.flow.player.datasource
 
 import io.github.aedev.flow.innertube.models.YouTubeClient
+import io.github.aedev.flow.player.error.StreamDenialClassifier
+import java.net.URI
 
 /**
  * How a `googlevideo` request must look for the client that minted its URL (the URL's `c=`
@@ -18,6 +20,7 @@ object GoogleVideoRequestPolicy {
             "WEB_EMBEDDED_PLAYER",
             "TVHTML5",
             "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+            "TVHTML5_SIMPLY",
         )
 
     private const val CAPTION_PATH = "/api/timedtext"
@@ -55,6 +58,7 @@ object GoogleVideoRequestPolicy {
             "VISIONOS" -> YouTubeClient.VISIONOS.userAgent
             "TVHTML5" -> YouTubeClient.TV_TIZEN.userAgent
             "TVHTML5_SIMPLY_EMBEDDED_PLAYER" -> YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER.userAgent
+            "TVHTML5_SIMPLY" -> YouTubeClient.TVHTML5_SIMPLY.userAgent
             "MWEB" -> YouTubeClient.USER_AGENT_MWEB
             "WEB", "WEB_REMIX" -> YouTubeClient.USER_AGENT_WEB
             else -> fallback
@@ -86,5 +90,19 @@ object GoogleVideoRequestPolicy {
             headers["Sec-Fetch-Site"] = "cross-site"
         }
         return headers
+    }
+
+    /**
+     * Everything a fetch of media [url] from outside the player must carry: [headers] plus the
+     * user agent of the client in its `c=`. Empty for any host but googlevideo, which never asks.
+     */
+    fun mediaHeaders(
+        url: String,
+        fallbackUserAgent: String,
+    ): Map<String, String> {
+        val host = runCatching { URI(url).host }.getOrNull() ?: return emptyMap()
+        if (host != "googlevideo.com" && !host.endsWith(".googlevideo.com")) return emptyMap()
+        val client = StreamDenialClassifier.clientOf(url)
+        return headers(client) + ("User-Agent" to userAgent(client, fallbackUserAgent))
     }
 }

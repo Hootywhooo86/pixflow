@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.ui.components.layout.LocalFlowBottomInsets
@@ -22,18 +23,20 @@ import io.github.aedev.flow.ui.pixel.IconButton
 class FlowSelectionAction(
     val icon: ImageVector,
     val label: String,
+    val enabled: Boolean = true,
     val onClick: () -> Unit,
 )
 
 /**
  * The actions for what is selected in a list, floating over its bottom edge so they stay
- * under the thumb and don't depend on how wide the top bar is.
+ * under the thumb and don't depend on how wide the top bar is. It takes the accent pair, which
+ * stands out on every theme; the inverse pair is plain white on most dark ones.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FlowSelectionToolbar(
     visible: Boolean,
-    summary: String,
+    summary: String?,
     actions: List<FlowSelectionAction>,
     modifier: Modifier = Modifier,
 ) {
@@ -50,8 +53,8 @@ fun FlowSelectionToolbar(
             expanded = true,
             colors =
                 FloatingToolbarDefaults.standardFloatingToolbarColors(
-                    toolbarContainerColor = MaterialTheme.colorScheme.inverseSurface,
-                    toolbarContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    toolbarContainerColor = MaterialTheme.colorScheme.primary,
+                    toolbarContentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             // Above the bar, the music mini player and the gesture area, riding along as they move. A remote
             // could reach it only from the list's last row, so on a D-pad focus starts here when it opens.
@@ -61,15 +64,17 @@ fun FlowSelectionToolbar(
                     .floatAboveBottomChrome(bottomInsets)
                     .padding(bottom = FloatingToolbarDefaults.ScreenOffset),
             leadingContent = {
-                Text(
-                    text = summary,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
+                if (summary != null) {
+                    Text(
+                        text = summary,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
             },
         ) {
             actions.forEach { action ->
-                IconButton(onClick = action.onClick) {
+                IconButton(onClick = action.onClick, enabled = action.enabled) {
                     Icon(
                         imageVector = action.icon,
                         contentDescription = action.label,

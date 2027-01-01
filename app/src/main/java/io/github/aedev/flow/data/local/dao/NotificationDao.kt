@@ -10,20 +10,26 @@ interface NotificationDao {
     fun getAllNotifications(): Flow<List<NotificationEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertNotification(notification: NotificationEntity)
+    suspend fun insertNotifications(notifications: List<NotificationEntity>)
+
+    @Query("SELECT videoId FROM notifications WHERE videoId IN (:videoIds)")
+    suspend fun existingVideoIds(videoIds: List<String>): List<String>
 
     @Update
     suspend fun updateNotification(notification: NotificationEntity)
 
     @Delete
-    suspend fun deleteNotification(notification: NotificationEntity)
+    suspend fun deleteNotifications(notifications: List<NotificationEntity>)
+
+    @Query("DELETE FROM notifications WHERE videoId IN (:videoIds)")
+    suspend fun deleteByVideoIds(videoIds: List<String>)
 
     @Query("UPDATE notifications SET isRead = 1")
     suspend fun markAllAsRead()
 
     @Query("DELETE FROM notifications")
     suspend fun deleteAllNotifications()
-    
+
     @Query("SELECT COUNT(*) FROM notifications WHERE isRead = 0")
     fun getUnreadCount(): Flow<Int>
 }

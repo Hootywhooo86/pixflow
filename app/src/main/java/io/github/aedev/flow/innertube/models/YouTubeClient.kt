@@ -1,6 +1,8 @@
 package io.github.aedev.flow.innertube.models
 
 import kotlinx.serialization.Serializable
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * Which attestation runtime mints a PO Token this client's requests will be accepted with.
@@ -35,12 +37,12 @@ data class YouTubeClient(
     val androidSdkVersion: String? = null,
     val originalUrl: String? = null,
     val platform: String? = null,
-    val utcOffsetMinutes: Int? = null,
+    /** Whether the context carries the device's time zone, which web clients render server-side times in. */
+    val sendsTimeZone: Boolean = false,
     val buildId: String? = null,
     val cronetVersion: String? = null,
     val packageName: String? = null,
     val friendlyName: String? = null,
-    val loginSupported: Boolean = false,
     val loginRequired: Boolean = false,
     val useSignatureTimestamp: Boolean = false,
     val isEmbedded: Boolean = false,
@@ -62,7 +64,9 @@ data class YouTubeClient(
     fun toContext(
         locale: YouTubeLocale,
         visitorData: String?,
-        dataSyncId: String?,
+        onBehalfOfUser: String?,
+        zone: ZoneId = ZoneId.systemDefault(),
+        now: Instant = Instant.now(),
     ) = Context(
         client =
             Context.Client(
@@ -75,7 +79,8 @@ data class YouTubeClient(
                 androidSdkVersion = androidSdkVersion,
                 originalUrl = originalUrl,
                 platform = platform,
-                utcOffsetMinutes = utcOffsetMinutes,
+                utcOffsetMinutes = if (sendsTimeZone) zone.rules.getOffset(now).totalSeconds / 60 else null,
+                timeZone = if (sendsTimeZone) zone.id else null,
                 gl = locale.gl,
                 hl = locale.hl,
                 visitorData = visitorData,
@@ -83,7 +88,7 @@ data class YouTubeClient(
             ),
         user =
             Context.User(
-                onBehalfOfUser = if (loginSupported) dataSyncId else null,
+                onBehalfOfUser = onBehalfOfUser,
             ),
     )
 
@@ -109,22 +114,22 @@ data class YouTubeClient(
         val WEB =
             YouTubeClient(
                 clientName = "WEB",
-                clientVersion = "2.20260710.06.00",
+                clientVersion = "2.20261123.08.00",
                 clientId = "1",
                 userAgent = USER_AGENT_WEB,
                 originalUrl = ORIGIN_YOUTUBE,
                 platform = "DESKTOP",
-                utcOffsetMinutes = 0,
+                sendsTimeZone = true,
             )
 
         val MWEB =
             YouTubeClient(
                 clientName = "MWEB",
-                clientVersion = "2.20250122.04.00",
+                clientVersion = "2.20261123.09.00",
                 clientId = "2",
                 userAgent = USER_AGENT_MWEB,
                 platform = "MOBILE",
-                utcOffsetMinutes = 0,
+                sendsTimeZone = true,
                 useSignatureTimestamp = true,
                 useWebPoTokens = true,
                 sendUserAgentInContext = true,
@@ -144,7 +149,6 @@ data class YouTubeClient(
                 buildId = "TQ2A.230505.002",
                 packageName = "com.google.android.youtube",
                 friendlyName = "Android",
-                loginSupported = true,
                 useSignatureTimestamp = true,
                 attestation = AttestationPlatform.DROIDGUARD,
             )
@@ -162,13 +166,19 @@ data class YouTubeClient(
                 attestation = AttestationPlatform.DROIDGUARD,
             )
 
+        /** The same app at a version YouTube still sends whole pages to; [ANDROID_MUSIC]'s gets none. */
+        val ANDROID_MUSIC_PAGES =
+            ANDROID_MUSIC.copy(
+                clientVersion = "9.51.51",
+                userAgent = "com.google.android.apps.youtube.music/9.51.51 (Linux; U; Android 14) gzip",
+            )
+
         val WEB_REMIX =
             YouTubeClient(
                 clientName = "WEB_REMIX",
-                clientVersion = "1.20260213.01.00",
+                clientVersion = "1.20261122.17.00",
                 clientId = "67",
                 userAgent = USER_AGENT_WEB,
-                loginSupported = true,
                 useSignatureTimestamp = true,
                 useWebPoTokens = true,
             )
@@ -179,7 +189,6 @@ data class YouTubeClient(
                 clientVersion = "1.20260213.00.00",
                 clientId = "62",
                 userAgent = USER_AGENT_WEB,
-                loginSupported = true,
                 loginRequired = true,
                 useSignatureTimestamp = true,
             )
@@ -192,7 +201,6 @@ data class YouTubeClient(
                 userAgent =
                     "Mozilla/5.0(SMART-TV; Linux; Tizen 4.0.0.2) AppleWebkit/605.1.15 " +
                         "(KHTML, like Gecko) SamsungBrowser/9.2 TV Safari/605.1.15",
-                loginSupported = true,
                 loginRequired = true,
                 useSignatureTimestamp = true,
                 useWebPoTokens = true,
@@ -227,10 +235,29 @@ data class YouTubeClient(
                 userAgent =
                     "Mozilla/5.0 (PlayStation; PlayStation 4/12.02) AppleWebKit/605.1.15 " +
                         "(KHTML, like Gecko) Version/15.4 Safari/605.1.15",
-                loginSupported = true,
                 loginRequired = false,
                 useSignatureTimestamp = true,
                 isEmbedded = true,
+            )
+
+        /**
+         * PlayStation's TV client, offered as a stream client choice (#2235). Its URLs carry `n` and
+         * a cipher, so it needs the player script; probed 02 Dec 2026 with every dubbed track.
+         */
+        val TVHTML5_SIMPLY =
+            YouTubeClient(
+                clientName = "TVHTML5_SIMPLY",
+                clientVersion = "1.1",
+                clientId = "75",
+                userAgent =
+                    "Mozilla/5.0 (PS4; Leanback Shell) Gecko/20100101 Firefox/65.0 " +
+                        "LeanbackShell/01.00.01.75 Sony PS4/ (PS4, , no, CH)",
+                platform = "GAME_CONSOLE",
+                osName = "PlayStation 4",
+                deviceMake = "Sony",
+                deviceModel = "PS4",
+                friendlyName = "TV Simply",
+                useSignatureTimestamp = true,
             )
 
         val IOS =
@@ -249,7 +276,6 @@ data class YouTubeClient(
                 clientVersion = "21.03.38",
                 clientId = "3",
                 userAgent = "com.google.android.youtube/21.03.38 (Linux; U; Android 14) gzip",
-                loginSupported = true,
                 useSignatureTimestamp = true,
                 attestation = AttestationPlatform.DROIDGUARD,
             )
@@ -262,7 +288,6 @@ data class YouTubeClient(
                 userAgent =
                     "com.google.android.apps.youtube.vr.oculus/1.61.48 " +
                         "(Linux; U; Android 12; en_US; Oculus Quest 3; Build/SQ3A.220605.009.A1; Cronet/132.0.6808.3)",
-                loginSupported = false,
                 useSignatureTimestamp = false,
                 attestation = AttestationPlatform.DROIDGUARD,
             )
@@ -284,7 +309,6 @@ data class YouTubeClient(
                 cronetVersion = "132.0.6808.3",
                 packageName = "com.google.android.apps.youtube.vr.oculus",
                 friendlyName = "Android VR 1.61",
-                loginSupported = false,
                 useSignatureTimestamp = false,
                 attestation = AttestationPlatform.DROIDGUARD,
             )
@@ -305,7 +329,6 @@ data class YouTubeClient(
                 buildId = "SQ3A.220605.009.A1",
                 packageName = "com.google.android.apps.youtube.vr.oculus",
                 friendlyName = "Android VR 1.65",
-                loginSupported = false,
                 useSignatureTimestamp = false,
                 attestation = AttestationPlatform.DROIDGUARD,
             )
@@ -327,7 +350,6 @@ data class YouTubeClient(
                 cronetVersion = "107.0.5284.2",
                 packageName = "com.google.android.apps.youtube.vr.oculus",
                 friendlyName = "Android VR 1.43",
-                loginSupported = false,
                 useSignatureTimestamp = false,
                 attestation = AttestationPlatform.DROIDGUARD,
             )
@@ -349,7 +371,6 @@ data class YouTubeClient(
                 cronetVersion = "132.0.6779.0",
                 packageName = "com.google.android.apps.youtube.creator",
                 friendlyName = "Android Studio",
-                loginSupported = true,
                 useSignatureTimestamp = true,
                 attestation = AttestationPlatform.DROIDGUARD,
             )
@@ -378,7 +399,26 @@ data class YouTubeClient(
                 deviceMake = "Apple",
                 deviceModel = "RealityDevice17,1",
                 friendlyName = "visionOS",
-                loginSupported = false,
+                useSignatureTimestamp = false,
+                attestation = AttestationPlatform.IOSGUARD,
+            )
+
+        /**
+         * A newer visionOS build, offered as a stream client choice (#2235). Probed 02 Dec 2026: 132
+         * formats, every dubbed track, and GVS served mid-file ranges to the [VISIONOS] user agent,
+         * which is the one its `c=VISIONOS` URLs are fetched with.
+         */
+        val VISIONOS_1_06 =
+            YouTubeClient(
+                clientName = "VISIONOS",
+                clientVersion = "1.06",
+                clientId = "101",
+                userAgent = "com.google.visionosyoutube/1.06 (RealityDevice14,1; U; CPU visionOS 27_2 like Mac OS X; en_US) gzip",
+                osName = "visionOS",
+                osVersion = "27.2",
+                deviceMake = "Apple",
+                deviceModel = "RealityDevice14,1",
+                friendlyName = "visionOS 1.06",
                 useSignatureTimestamp = false,
                 attestation = AttestationPlatform.IOSGUARD,
             )
@@ -394,7 +434,6 @@ data class YouTubeClient(
                 deviceMake = "Apple",
                 deviceModel = "iPad7,6",
                 friendlyName = "iPadOS",
-                loginSupported = false,
                 useSignatureTimestamp = false,
                 packageName = "com.google.ios.youtube",
                 attestation = AttestationPlatform.IOSGUARD,

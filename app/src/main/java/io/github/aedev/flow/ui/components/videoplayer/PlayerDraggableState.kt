@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animate
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -13,12 +14,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import coil3.memory.MemoryCache
+import io.github.aedev.flow.data.local.PlayerSheetSpeed
 import io.github.aedev.flow.ui.components.videoplayer.motion.DraggablePlayerMotionController
+import io.github.aedev.flow.ui.components.videoplayer.motion.WIDE_SIZE_SHARE
 import io.github.aedev.flow.ui.components.videoplayer.motion.cornerTargetX
 import io.github.aedev.flow.ui.components.videoplayer.motion.cornerTargetY
 import io.github.aedev.flow.ui.components.videoplayer.motion.miniResizeSpringSpec
-import io.github.aedev.flow.ui.components.videoplayer.motion.playerCollapseSpringSpec
-import io.github.aedev.flow.ui.components.videoplayer.motion.playerOpenSpringSpec
+import io.github.aedev.flow.ui.components.videoplayer.motion.playerCollapseSpec
+import io.github.aedev.flow.ui.components.videoplayer.motion.playerOpenSpec
 import io.github.aedev.flow.ui.components.videoplayer.motion.portraitFullscreenSettleSpec
 import io.github.aedev.flow.ui.components.videoplayer.motion.withSteadyFrames
 import kotlinx.coroutines.CoroutineScope
@@ -57,8 +60,14 @@ class PlayerDraggableState(
     var corner by mutableStateOf(MiniPlayerCorner.BottomRight)
     var isDragging by mutableStateOf(false)
 
+    /** Read when an open or collapse starts, so a change in settings applies to the next one. */
+    var speed = PlayerSheetSpeed.STANDARD
+
     /** The edge the mini player is tucked past, with only its handle on screen; null while in view. */
     var tuckedSide by mutableStateOf<MiniPlayerTuckSide?>(null)
+
+    /** True while a mini player drag is far enough down that letting go closes it. */
+    internal var isCloseArmed by mutableStateOf(false)
 
     /** Zoom applied while dragging up to enter fullscreen, read in the draw phase only. */
     val expandDragScale = Animatable(1f)
@@ -67,10 +76,23 @@ class PlayerDraggableState(
     var cachedTargetY by mutableFloatStateOf(0f)
 
     val miniSizeScale = Animatable(1f)
+
+    /**
+     * The size the mini player is resting at or settling to, as a multiple of the size setting.
+     * The layout's geometry reads this rather than [miniSizeScale]'s target, which a pinch rewrites
+     * on every frame and which would recompose the whole layout per frame of the pinch.
+     */
+    internal var restingMiniScale by mutableFloatStateOf(1f)
+
+    /** The scale at which the mini player is at its widest; published by the layout. */
+    internal var wideMiniScale by mutableFloatStateOf(Float.MAX_VALUE)
     var isShrinkingToCorner by mutableStateOf(false)
 
     /** The video box's corner radius in its own pre-scale px, published by the layout for what it draws inside. */
     internal var morphCornerRadiusPx: () -> Float = { 0f }
+
+    /** The video box's live transform, published by the layout for layers that float over the video. */
+    internal var videoBoxTransform: () -> VideoBoxTransform = { IdentityVideoBoxTransform }
 
     /** Drawn in place of the mini corner while an open grows out of it; cleared once the open ends. */
     var openOrigin by mutableStateOf<SheetOpenOrigin?>(null)
@@ -141,7 +163,7 @@ class PlayerDraggableState(
         )
 
     /** True while the floating mini player is in wide (enlarged) mode. */
-    val isInlineMode: Boolean get() = miniSizeScale.value > 1.5f
+    val isInlineMode: Boolean get() = miniSizeScale.value >= wideMiniScale * WIDE_SIZE_SHARE
 
     private val currentValueState =
         derivedStateOf {
@@ -166,7 +188,8 @@ class PlayerDraggableState(
         tuckedSide = null
         scope.launch {
             isShrinkingToCorner = false
-            val anim = playerOpenSpringSpec
+            restingMiniScale = 1f
+            val anim = playerOpenSpec(speed)
             withSteadyFrames {
                 launch { motion.resize { miniSizeScale.animateTo(1f, anim) } }
                 launch {
@@ -202,7 +225,7 @@ class PlayerDraggableState(
                 motion.snapOffsets(x = cachedTargetX, y = cachedTargetY)
                 motion.animateFraction {
                     expandFraction.snapTo(1f)
-                    withSteadyFrames { expandFraction.animateTo(0f, playerOpenSpringSpec) }
+                    withSteadyFrames { expandFraction.animateTo(0f, playerOpenSpec(speed)) }
                 }
             } finally {
                 if (generation == openGeneration) openOrigin = null
@@ -253,6 +276,8 @@ class PlayerDraggableState(
                 offsetY.value
             }
 
+        restingMiniScale = targetScale
+        wideMiniScale = targetScale
         scope.launch {
             isShrinkingToCorner = false
             launch { motion.resize { miniSizeScale.animateTo(targetScale, miniResizeSpringSpec) } }
@@ -269,7 +294,8 @@ class PlayerDraggableState(
     fun collapse(velocity: Float? = null) {
         scope.launch {
             isShrinkingToCorner = false
-            val anim = playerCollapseSpringSpec
+            restingMiniScale = 1f
+            val anim = playerCollapseSpec(speed)
             if (cachedTargetX == 0f && cachedTargetY == 0f) {
                 launch { motion.snapFraction(1f) }
             } else {
@@ -311,6 +337,7 @@ class PlayerDraggableState(
 
         cachedTargetX = targetX
         cachedTargetY = targetY
+        restingMiniScale = 1f
         scope.launch {
             isShrinkingToCorner = true
             val anim = miniResizeSpringSpec
@@ -412,13 +439,13 @@ class PlayerDraggableState(
 }
 
 @Composable
-fun rememberPlayerDraggableState(): PlayerDraggableState {
+fun rememberPlayerDraggableState(speed: PlayerSheetSpeed = PlayerSheetSpeed.STANDARD): PlayerDraggableState {
     val scope = rememberCoroutineScope()
     val offsetX = remember { Animatable(0f) }
     val offsetY = remember { Animatable(0f) }
     val expandFraction = remember { Animatable(1f) }
 
-    return remember {
-        PlayerDraggableState(offsetX, offsetY, expandFraction, scope)
-    }
+    val state = remember { PlayerDraggableState(offsetX, offsetY, expandFraction, scope) }
+    SideEffect { state.speed = speed }
+    return state
 }

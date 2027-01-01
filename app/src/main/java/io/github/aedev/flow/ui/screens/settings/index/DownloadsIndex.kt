@@ -32,7 +32,13 @@ internal object DownloadsIndex {
     ) = entry(key, title, R.string.cache_group_header, keywords = R.string.settings_keywords_cache)
 
     val videoLocation = entry("video_location", R.string.video_download_location_label, R.string.storage_header)
-    val musicLocation = entry("music_location", R.string.music_download_location_label, R.string.storage_header)
+    val musicLocation =
+        entry(
+            "music_location",
+            R.string.music_download_location_label,
+            R.string.storage_header,
+            summary = R.string.music_download_location_summary,
+        )
     val usage = entry("usage", R.string.internal_storage_label, R.string.storage_header)
     val cacheUsage = cacheEntry("cache_usage", R.string.cache_group_header)
     val videoCache = cacheEntry("cache_size", R.string.cache_videos)
@@ -45,6 +51,13 @@ internal object DownloadsIndex {
             R.string.settings_quick_download_quality,
             R.string.settings_section_download_defaults,
             summary = R.string.settings_quick_download_quality_summary,
+        )
+    val videoAudioQuality =
+        entry(
+            "video_audio_quality",
+            R.string.settings_video_download_audio_quality,
+            R.string.settings_section_download_defaults,
+            summary = R.string.settings_video_download_audio_quality_summary,
         )
     val codec = entry("codec", R.string.default_download_codec_label, R.string.settings_section_download_defaults)
     val musicQuality =
@@ -74,6 +87,13 @@ internal object DownloadsIndex {
             R.string.settings_auto_download_likes_title,
             R.string.settings_section_download_defaults,
             summary = R.string.settings_auto_download_likes_summary,
+        )
+    val autoDownloadPlaylistAdditions =
+        entry(
+            "auto_download_playlist_additions",
+            R.string.settings_auto_download_playlist_additions_title,
+            R.string.settings_section_download_defaults,
+            summary = R.string.settings_auto_download_playlist_additions_summary,
         )
     val autoDownloadOpened =
         entry(
@@ -153,11 +173,13 @@ internal object DownloadsIndex {
             artworkCache,
             otherCache,
             quickQuality,
+            videoAudioQuality,
             codec,
             musicQuality,
             menuStyle,
             askEveryTime,
             autoDownloadLikes,
+            autoDownloadPlaylistAdditions,
             autoDownloadOpened,
             wifiOnly,
             subtitleFile,

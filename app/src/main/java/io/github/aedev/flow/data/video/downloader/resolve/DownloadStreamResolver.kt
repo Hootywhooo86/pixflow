@@ -1,12 +1,22 @@
 package io.github.aedev.flow.data.video.downloader.resolve
 
+import android.content.Context
+import android.os.Build
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.aedev.flow.data.local.MusicAudioQuality
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.local.VideoCodec
 import io.github.aedev.flow.data.video.DefaultDownloadSelection
 import io.github.aedev.flow.data.video.DownloadStreamPolicy
 import io.github.aedev.flow.data.video.downloader.request.DownloadRequest
+import io.github.aedev.flow.data.video.playsSmoothlyHere
 import io.github.aedev.flow.innertube.models.response.PlayerResponse.StreamingData.Format
+import io.github.aedev.flow.player.audio.LoudnessGain
+import io.github.aedev.flow.player.quality.VideoDecoderSupport
+import io.github.aedev.flow.player.stream.AccountStreamLane
+import io.github.aedev.flow.player.stream.AccountStreams
 import io.github.aedev.flow.player.stream.CaptionFormat
 import io.github.aedev.flow.player.stream.CaptionTrackResolver
 import io.github.aedev.flow.player.stream.InnerTubeVideoStreamExtractor
@@ -25,6 +35,8 @@ data class ResolvedStreams(
     val captions: List<ResolvedCaption> = emptyList(),
     /** The chosen track was not on offer, so [audio] is another one. */
     val audioTrackSwapped: Boolean = false,
+    /** The playback gain for [audio], saved with the download so it plays normalized offline. */
+    val loudnessGainDb: Float? = null,
 )
 
 sealed interface ResolveOutcome {
@@ -46,22 +58,42 @@ sealed interface ResolveOutcome {
  * Turns a [DownloadRequest] into streams with fresh URLs, through the same InnerTube client ladder
  * playback uses (coalesced with it, so a download of the video on screen costs no second request).
  */
+@OptIn(UnstableApi::class)
 @Singleton
 class DownloadStreamResolver
     @Inject
     constructor(
+        @ApplicationContext private val context: Context,
         private val preferences: PlayerPreferences,
+        private val recent: RecentExtractions,
     ) {
         suspend fun resolve(
             request: DownloadRequest,
             avoidItags: Set<Int> = emptySet(),
             acceptOtherTrack: Boolean = false,
         ): ResolveOutcome {
-            val result = InnerTubeVideoStreamExtractor.extract(request.videoId) ?: return ResolveOutcome.Unavailable
+            val result =
+                songFromAccount(request, avoidItags)
+                    ?: recent.take(request.videoId)
+                    ?: InnerTubeVideoStreamExtractor.extract(request.videoId, audioOnly = request.wantsAudioOnly, sabrPlayable = false)
+                    ?: return ResolveOutcome.Unavailable
             if (result.isLive) return ResolveOutcome.Unavailable
-            val outcome = select(request, result, avoidItags, defaults(), acceptOtherTrack)
+            VideoDecoderSupport.attach(context)
+            VideoDecoderSupport.softwareAv1 = preferences.softwareAv1.first()
+            val outcome = select(request, result, avoidItags, defaults(), acceptOtherTrack) { it.playsSmoothlyHere() }
             if (outcome !is ResolveOutcome.Resolved || request.wantsAudioOnly) return outcome
             return ResolveOutcome.Resolved(outcome.streams.copy(captions = captionsOf(request, result)))
+        }
+
+        /** The account's streams of a song wanted in High, when they hold a better AAC than anyone is offered. */
+        private suspend fun songFromAccount(
+            request: DownloadRequest,
+            avoidItags: Set<Int>,
+        ): VideoExtractionResult? {
+            if (!AccountStreams.isReady() || !asksAccount(request, avoidItags, preferences.musicDownloadQuality.first())) return null
+            return AccountStreams.ask(request.videoId)?.takeIf { result ->
+                result.audioFormats.any { it.itag in AccountStreamLane.ACCOUNT_ITAGS && DownloadStreamPolicy.isAacFormat(it) }
+            }
         }
 
         private suspend fun captionsOf(
@@ -84,6 +116,7 @@ class DownloadStreamResolver
                         ?.codecKey,
                 language = preferences.preferredAudioLanguage.first(),
                 musicQuality = preferences.musicDownloadQuality.first(),
+                videoAudioQuality = preferences.videoDownloadAudioQuality.first(),
             )
 
         internal data class SelectionDefaults(
@@ -91,9 +124,20 @@ class DownloadStreamResolver
             val codec: String?,
             val language: String?,
             val musicQuality: MusicAudioQuality = MusicAudioQuality.HIGH,
+            val videoAudioQuality: MusicAudioQuality = MusicAudioQuality.HIGH,
         )
 
         internal companion object {
+            fun asksAccount(
+                request: DownloadRequest,
+                avoidItags: Set<Int>,
+                quality: MusicAudioQuality,
+            ): Boolean =
+                request.isMusic &&
+                    request.audioItag == null &&
+                    quality !in setOf(MusicAudioQuality.LOW, MusicAudioQuality.MEDIUM) &&
+                    avoidItags.none { it in AccountStreamLane.ACCOUNT_ITAGS }
+
             /** The pure choice, separate from extraction so every rule is unit tested. */
             fun select(
                 request: DownloadRequest,
@@ -101,6 +145,8 @@ class DownloadStreamResolver
                 avoidItags: Set<Int>,
                 defaults: SelectionDefaults,
                 acceptOtherTrack: Boolean = false,
+                sdk: Int = Build.VERSION.SDK_INT,
+                playsSmoothly: (Format) -> Boolean = { true },
             ): ResolveOutcome {
                 val audioFormats =
                     DownloadStreamPolicy
@@ -108,8 +154,7 @@ class DownloadStreamResolver
                         .filterNot { it.itag in avoidItags }
                 val language = request.audioLanguage ?: defaults.language
                 val durationMs = result.durationMs()
-                // A song is only its audio, so it is the one download the song quality setting shapes.
-                val quality = if (request.wantsAudioOnly) defaults.musicQuality else MusicAudioQuality.HIGH
+                val quality = if (request.wantsAudioOnly) defaults.musicQuality else defaults.videoAudioQuality
 
                 // Every dub of a video shares one itag (140 for AAC), so a picked track is found by its
                 // track id first, or the itag alone lands on whichever dub sorts first (#1444).
@@ -132,32 +177,52 @@ class DownloadStreamResolver
                             ResolveOutcome.Unavailable
                         }
 
+                val gainDb =
+                    LoudnessGain.gainDb(
+                        result.playerResponse.playerConfig?.audioConfig,
+                        audio.loudnessDb,
+                        audio.trackAbsoluteLoudnessLkfs,
+                    )
                 if (request.wantsAudioOnly) {
                     return ResolveOutcome.Resolved(
-                        ResolvedStreams(video = null, audio = audio, durationMs = durationMs, audioTrackSwapped = trackSwapped),
+                        ResolvedStreams(
+                            video = null,
+                            audio = audio,
+                            durationMs = durationMs,
+                            audioTrackSwapped = trackSwapped,
+                            loudnessGainDb = gainDb,
+                        ),
                     )
                 }
 
                 val videoFormats =
                     DownloadStreamPolicy
-                        .buildDownloadVideoFormats(result.videoFormats)
+                        .buildDownloadVideoFormats(result.videoFormats, sdk)
                         .filterNot { it.itag in avoidItags }
                 request.videoItag
                     ?.let { itag -> videoFormats.firstOrNull { it.itag == itag } }
-                    ?.let { return ResolveOutcome.Resolved(ResolvedStreams(it, audio, durationMs, audioTrackSwapped = trackSwapped)) }
+                    ?.let {
+                        return ResolveOutcome.Resolved(
+                            ResolvedStreams(it, audio, durationMs, audioTrackSwapped = trackSwapped, loudnessGainDb = gainDb),
+                        )
+                    }
 
+                // Left to choose, a download keeps to what this device plays smoothly, as playback's Auto does.
+                val candidates = videoFormats.filter(playsSmoothly).ifEmpty { videoFormats }
                 val height =
                     DefaultDownloadSelection.pickHeight(
-                        videoFormats.map(DownloadStreamPolicy::videoHeight),
+                        candidates.map(DownloadStreamPolicy::videoHeight),
                         request.targetHeight ?: defaults.height,
                     ) ?: return ResolveOutcome.Unavailable
-                val atHeight = videoFormats.filter { DownloadStreamPolicy.videoHeight(it) == height }
+                val atHeight = candidates.filter { DownloadStreamPolicy.videoHeight(it) == height }
                 val codec =
                     DefaultDownloadSelection
-                        .rankCodecs(atHeight.map(DownloadStreamPolicy::videoCodecKey), request.videoCodec ?: defaults.codec)
+                        .rankCodecs(atHeight.map(DownloadStreamPolicy::videoCodecKey), request.videoCodec ?: defaults.codec, sdk)
                         .firstOrNull() ?: return ResolveOutcome.Unavailable
                 val video = atHeight.first { DownloadStreamPolicy.videoCodecKey(it) == codec }
-                return ResolveOutcome.Resolved(ResolvedStreams(video, audio, durationMs, audioTrackSwapped = trackSwapped))
+                return ResolveOutcome.Resolved(
+                    ResolvedStreams(video, audio, durationMs, audioTrackSwapped = trackSwapped, loudnessGainDb = gainDb),
+                )
             }
 
             private fun VideoExtractionResult.durationMs(): Long =

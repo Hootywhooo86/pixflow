@@ -1,6 +1,7 @@
 package io.github.aedev.flow.ui.screens.settings.index
 
 import io.github.aedev.flow.R
+import io.github.aedev.flow.ui.components.settings.SettingAvailability
 import io.github.aedev.flow.ui.components.settings.SettingEntry
 import io.github.aedev.flow.ui.components.settings.SettingsDestination
 
@@ -14,6 +15,7 @@ internal object PlaybackGesturesIndex {
             keywords = R.string.settings_keywords_gestures,
             section = R.string.player_appearance_gestures_header,
             destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val seekZoneWidth =
         SettingEntry(
@@ -22,6 +24,26 @@ internal object PlaybackGesturesIndex {
             keywords = R.string.settings_keywords_gestures,
             section = R.string.player_appearance_gestures_header,
             destination = page,
+            availability = SettingAvailability.NotOnTv,
+        )
+    val controlsShowDelay =
+        SettingEntry(
+            key = "playback.controls_show_delay",
+            title = R.string.player_settings_controls_show_delay,
+            keywords = R.string.settings_keywords_gestures,
+            section = R.string.player_appearance_gestures_header,
+            destination = page,
+            availability = SettingAvailability.NotOnTv,
+        )
+    val seekIndicator =
+        SettingEntry(
+            key = "playback.seek_indicator",
+            title = R.string.player_settings_seek_indicator,
+            summary = R.string.player_settings_seek_indicator_summary,
+            keywords = R.string.settings_keywords_gestures,
+            section = R.string.player_appearance_gestures_header,
+            destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val brightnessGesture =
         SettingEntry(
@@ -31,6 +53,7 @@ internal object PlaybackGesturesIndex {
             keywords = R.string.settings_keywords_gestures,
             section = R.string.player_appearance_gestures_header,
             destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val rememberBrightness =
         SettingEntry(
@@ -39,6 +62,7 @@ internal object PlaybackGesturesIndex {
             summary = R.string.player_appearance_remember_brightness_subtitle,
             section = R.string.player_appearance_gestures_header,
             destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val volumeGesture =
         SettingEntry(
@@ -48,6 +72,7 @@ internal object PlaybackGesturesIndex {
             keywords = R.string.settings_keywords_gestures,
             section = R.string.player_appearance_gestures_header,
             destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val volumeBoost =
         SettingEntry(
@@ -56,6 +81,7 @@ internal object PlaybackGesturesIndex {
             summary = R.string.player_appearance_volume_boost_subtitle,
             section = R.string.player_appearance_gestures_header,
             destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val speedSwipe =
         SettingEntry(
@@ -64,6 +90,36 @@ internal object PlaybackGesturesIndex {
             keywords = R.string.settings_keywords_gestures,
             section = R.string.player_appearance_gestures_header,
             destination = page,
+            availability = SettingAvailability.NotOnTv,
+        )
+    val holdSpeedSlide =
+        SettingEntry(
+            key = "playback.hold_speed_slide",
+            title = R.string.player_settings_hold_speed_slide,
+            summary = R.string.player_settings_hold_speed_slide_summary,
+            keywords = R.string.settings_keywords_gestures,
+            section = R.string.player_appearance_gestures_header,
+            destination = page,
+            availability = SettingAvailability.NotOnTv,
+        )
+    val twoFingerSpeedSwipe =
+        SettingEntry(
+            key = "playback.two_finger_speed_swipe",
+            title = R.string.player_settings_two_finger_speed_swipe,
+            summary = R.string.player_settings_two_finger_speed_swipe_summary,
+            keywords = R.string.settings_keywords_gestures,
+            section = R.string.player_appearance_gestures_header,
+            destination = page,
+            availability = SettingAvailability.NotOnTv,
+        )
+    val pinchZoom =
+        SettingEntry(
+            key = "playback.pinch_zoom",
+            title = R.string.settings_pinch_zoom_title,
+            keywords = R.string.settings_pinch_zoom_keywords,
+            section = R.string.player_appearance_gestures_header,
+            destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val speedSwipeStep =
         SettingEntry(
@@ -71,6 +127,7 @@ internal object PlaybackGesturesIndex {
             title = R.string.player_settings_speed_swipe_step,
             section = R.string.player_appearance_gestures_header,
             destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val seekGesture =
         SettingEntry(
@@ -80,6 +137,16 @@ internal object PlaybackGesturesIndex {
             keywords = R.string.settings_keywords_gestures,
             section = R.string.player_appearance_gestures_header,
             destination = page,
+            availability = SettingAvailability.NotOnTv,
+        )
+    val seekBarDrag =
+        SettingEntry(
+            key = "playback.seek_bar_drag",
+            title = R.string.player_settings_seek_bar_drag_title,
+            keywords = R.string.settings_keywords_gestures,
+            section = R.string.player_appearance_gestures_header,
+            destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val moreVideosGesture =
         SettingEntry(
@@ -89,6 +156,7 @@ internal object PlaybackGesturesIndex {
             keywords = R.string.settings_keywords_gestures,
             section = R.string.player_appearance_gestures_header,
             destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val chapterSkipGesture =
         SettingEntry(
@@ -98,6 +166,7 @@ internal object PlaybackGesturesIndex {
             keywords = R.string.settings_keywords_gestures,
             section = R.string.player_appearance_gestures_header,
             destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val controlsWhileLoading =
         SettingEntry(
@@ -112,13 +181,19 @@ internal object PlaybackGesturesIndex {
         listOf(
             doubleTapSeek,
             seekZoneWidth,
+            seekIndicator,
+            controlsShowDelay,
             brightnessGesture,
             rememberBrightness,
             volumeGesture,
             volumeBoost,
             speedSwipe,
+            holdSpeedSlide,
+            twoFingerSpeedSwipe,
+            pinchZoom,
             speedSwipeStep,
             seekGesture,
+            seekBarDrag,
             moreVideosGesture,
             chapterSkipGesture,
             controlsWhileLoading,

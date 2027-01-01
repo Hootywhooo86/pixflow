@@ -79,6 +79,54 @@ class PlayabilityVerdictTest {
     }
 
     @Test
+    fun `a sign-in answer next to a wall is the wall, not an account requirement (#2188)`() {
+        val reasons =
+            listOf(
+                "VISIONOS: BOT_WALL, reason=Sign in to confirm you’re not a bot",
+                "ANDROID_VR: BOT_WALL, reason=Sign in to confirm you’re not a bot",
+                "TV_TIZEN: 0/26 formats solved",
+                "ANDROID_VR_1_43_32: status=LOGIN_REQUIRED, reason=Please sign in",
+            )
+
+        assertThat(PlayabilityVerdict.wallExplains(reasons)).isTrue()
+        assertThat(PlayabilityVerdict.block(reasons)).isEqualTo(PlaybackBlock.BOT_WALL)
+        assertThat(PlayabilityVerdict.block(reasons, freshVisitorWalled = true)).isEqualTo(PlaybackBlock.NETWORK_WALL)
+        assertThat(PlayabilityVerdict.isLasting(isGone = false, block = PlayabilityVerdict.block(reasons))).isFalse()
+    }
+
+    @Test
+    fun `a named refusal next to a wall keeps its name`() {
+        val wall = "VISIONOS: BOT_WALL, reason=Sign in to confirm you're not a bot"
+        val age = "ANDROID_VR: status=LOGIN_REQUIRED, reason=Sign in to confirm your age"
+        val region =
+            "ANDROID_VR: status=UNPLAYABLE, reason=Video unavailable, " +
+                "subreason=The uploader has not made this video available in your country"
+
+        assertThat(PlayabilityVerdict.wallExplains(listOf(wall, age))).isFalse()
+        assertThat(PlayabilityVerdict.block(listOf(wall, age))).isEqualTo(PlaybackBlock.LOGIN_REQUIRED)
+        assertThat(PlayabilityVerdict.block(listOf(wall, region, "MWEB: status=LOGIN_REQUIRED, reason=Please sign in")))
+            .isEqualTo(PlaybackBlock.REGION)
+    }
+
+    @Test
+    fun `a bot check in the subreason or messages is still a wall`() {
+        val inSubreason =
+            Json { ignoreUnknownKeys = true }.decodeFromString<PlayerResponse.PlayabilityStatus>(
+                """{"status":"LOGIN_REQUIRED","reason":"Please sign in","errorScreen":{"playerErrorMessageRenderer":""" +
+                    """{"subreason":{"runs":[{"text":"Sign in to confirm you’re not a bot"}]}}}}""",
+            )
+        val inMessages =
+            PlayerResponse.PlayabilityStatus(
+                status = "LOGIN_REQUIRED",
+                reason = null,
+                messages = listOf("Sign in to confirm you're not a bot. This helps protect our community."),
+            )
+
+        assertThat(PlayabilityVerdict.refusal(inSubreason, hasVideoDetails = false)).startsWith("BOT_WALL")
+        assertThat(PlayabilityVerdict.refusal(inMessages, hasVideoDetails = false)).startsWith("BOT_WALL")
+    }
+
+    @Test
     fun `a sign-in status without a bot check needs an account`() {
         val reasons = listOf("VISIONOS: status=LOGIN_REQUIRED, reason=Sign in to confirm your age")
 
@@ -194,5 +242,48 @@ class PlayabilityVerdictTest {
         )
         assertThat(PlayabilityVerdict.refusal(status.copy(reason = "Sign in to confirm you're not a bot"), hasVideoDetails = false))
             .isEqualTo("BOT_WALL, reason=Sign in to confirm you're not a bot")
+    }
+
+    @Test
+    fun `an age or content check is named by its status in any language`() {
+        val age = "ANDROID_VR: status=AGE_CHECK_REQUIRED, reason=Es posible que este video no sea apto para todos los usuarios"
+        val verification = "IOS: status=AGE_VERIFICATION_REQUIRED, reason=Bestätige dein Alter"
+        val content = "WEB: status=CONTENT_CHECK_REQUIRED, reason=Le contenu suivant peut choquer"
+
+        listOf(age, verification, content).forEach {
+            assertThat(PlayabilityVerdict.refusalOf(listOf(it))?.kind).isEqualTo(RefusalKind.AGE_RESTRICTED)
+        }
+    }
+
+    @Test
+    fun `a sign-in status is read by its reason, since it also covers bot checks and private videos`() {
+        val ageSignIn = "ANDROID_VR: status=LOGIN_REQUIRED, reason=Sign in to confirm your age"
+        val privateVideo = "IOS: status=LOGIN_REQUIRED, reason=This video is private"
+        val signIn = "MWEB: status=LOGIN_REQUIRED, reason=Please sign in"
+
+        assertThat(PlayabilityVerdict.refusalOf(listOf(ageSignIn))?.kind).isEqualTo(RefusalKind.AGE_RESTRICTED)
+        assertThat(PlayabilityVerdict.refusalOf(listOf(privateVideo))?.kind).isEqualTo(RefusalKind.PRIVATE)
+        assertThat(PlayabilityVerdict.refusalOf(listOf(signIn))).isNull()
+    }
+
+    @Test
+    fun `only an age or sign-in refusal from every client is worth asking as the account`() {
+        val age = "ANDROID_VR: status=LOGIN_REQUIRED, reason=Sign in to confirm your age"
+        val ageCheck = "WEB: status=AGE_CHECK_REQUIRED, reason=This video may be inappropriate for some users."
+        val signIn = "MWEB: status=LOGIN_REQUIRED, reason=Please sign in"
+        val wall = "VISIONOS: BOT_WALL, reason=Sign in to confirm you're not a bot"
+        val region =
+            "ANDROID_VR: status=UNPLAYABLE, reason=Video unavailable, " +
+                "subreason=The uploader has not made this video available in your country"
+        val unverified = "TV_TIZEN signed: status=AGE_VERIFICATION_REQUIRED, reason=Confirm your age"
+
+        assertThat(PlayabilityVerdict.signInMayUnlock(listOf(age))).isTrue()
+        assertThat(PlayabilityVerdict.signInMayUnlock(listOf(ageCheck, "IOS: timeout or null response"))).isTrue()
+        assertThat(PlayabilityVerdict.signInMayUnlock(listOf(signIn))).isTrue()
+        assertThat(PlayabilityVerdict.signInMayUnlock(listOf(wall, "VISIONOS: BOT_WALL, reason=confirm you're not a bot"))).isFalse()
+        assertThat(PlayabilityVerdict.signInMayUnlock(listOf(region, signIn))).isFalse()
+        assertThat(PlayabilityVerdict.signInMayUnlock(listOf(age, unverified))).isFalse()
+        assertThat(PlayabilityVerdict.signInMayUnlock(listOf("IOS: status=ERROR, reason=x", "WEB: timeout or null response"))).isFalse()
+        assertThat(PlayabilityVerdict.signInMayUnlock(emptyList())).isFalse()
     }
 }

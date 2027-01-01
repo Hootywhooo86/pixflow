@@ -83,9 +83,16 @@ enum class ImportKind(
     ),
     NEWPIPE_PLAYLISTS(R.string.import_newpipe_playlists, R.string.import_newpipe_playlists_desc, ZipTypes),
     LIBRETUBE_SUBSCRIPTIONS(R.string.import_from_libretube, R.string.import_from_libretube_desc, arrayOf(JSON)),
+    LIBRETUBE_HISTORY(R.string.import_libretube_history, R.string.import_libretube_history_desc, arrayOf(JSON)),
     LIBRETUBE_PLAYLISTS(R.string.import_libretube_playlists, R.string.import_libretube_playlists_desc, arrayOf(JSON)),
     FREETUBE_HISTORY(R.string.import_freetube_history, R.string.import_freetube_history_desc, arrayOf(JSON, "text/plain", BINARY, ANY)),
     METROLIST(R.string.import_from_metrolist, R.string.import_from_metrolist_desc, ZipTypes),
+    SPOTIFY_PLAYLISTS(
+        R.string.import_spotify_playlists,
+        R.string.import_spotify_playlists_desc,
+        CsvTypes + ZipTypes,
+        takesSeveralFiles = true,
+    ),
     ;
 
     fun start(
@@ -94,6 +101,7 @@ enum class ImportKind(
     ): Boolean {
         if (uris.isEmpty()) return false
         if (this == TAKEOUT) return coordinator.importYouTubeTakeout(uris)
+        if (this == SPOTIFY_PLAYLISTS) return coordinator.importSpotifyPlaylists(uris)
         return start(coordinator, uris.first())
     }
 
@@ -116,8 +124,10 @@ enum class ImportKind(
         NEWPIPE_HISTORY -> coordinator.importNewPipeWatchHistory(uri)
         NEWPIPE_PLAYLISTS -> coordinator.importNewPipePlaylists(uri)
         LIBRETUBE_SUBSCRIPTIONS -> coordinator.importLibreTube(uri)
+        LIBRETUBE_HISTORY -> coordinator.importLibreTubeWatchHistory(uri)
         LIBRETUBE_PLAYLISTS -> coordinator.importLibreTubePlaylists(uri)
         FREETUBE_HISTORY -> coordinator.importFreeTubeWatchHistory(uri)
         METROLIST -> coordinator.importMetrolist(uri)
+        SPOTIFY_PLAYLISTS -> coordinator.importSpotifyPlaylists(listOf(uri))
     }
 }

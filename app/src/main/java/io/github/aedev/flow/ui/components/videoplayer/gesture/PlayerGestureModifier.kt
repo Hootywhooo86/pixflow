@@ -2,16 +2,19 @@ package io.github.aedev.flow.ui.components.videoplayer.gesture
 
 import android.app.Activity
 import android.media.AudioManager
+import android.view.View
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.aedev.flow.data.local.ControlsShowDelay
 import io.github.aedev.flow.data.local.DEFAULT_SPEED_SWIPE_STEP
 import io.github.aedev.flow.data.local.DoubleTapSeekZone
 import io.github.aedev.flow.data.local.SpeedSwipeSide
@@ -39,6 +42,7 @@ fun Modifier.videoPlayerControls(
     onShowVolumeChange: (Boolean) -> Unit,
     onSeekDragChange: (Boolean) -> Unit = {},
     onSeekDragUpdate: (targetMs: Long, deltaMs: Long) -> Unit = { _, _ -> },
+    onSeekCancelArmed: (Boolean) -> Unit = {},
     brightnessLevel: () -> Float,
     volumeLevel: () -> Float,
     maxVolume: Int,
@@ -55,7 +59,10 @@ fun Modifier.videoPlayerControls(
     doubleTapSeekMs: Long = 10_000L,
     seekZoneFraction: Float = DoubleTapSeekZone.NORMAL.sideFraction,
     seekZoneReachesEdges: Boolean = false,
+    controlsShowDelay: ControlsShowDelay = ControlsShowDelay.INSTANT,
     longPressPlaybackSpeed: Float = 2.0f,
+    holdSpeedSlide: Boolean = false,
+    onBoostSpeedChange: (Float) -> Unit = {},
     onExitFullscreen: ((releaseOffsetPx: Float, releaseVelocityPx: Float) -> Unit)? = null,
     onExitFullscreenDrag: (offsetPx: Float) -> Unit = {},
     onMoreVideos: (() -> Unit)? = null,
@@ -81,6 +88,7 @@ fun Modifier.videoPlayerControls(
     val onShowVolumeChangeState = rememberUpdatedState(onShowVolumeChange)
     val onSeekDragChangeState = rememberUpdatedState(onSeekDragChange)
     val onSeekDragUpdateState = rememberUpdatedState(onSeekDragUpdate)
+    val onSeekCancelArmedState = rememberUpdatedState(onSeekCancelArmed)
     val brightnessLevelState = rememberUpdatedState(brightnessLevel)
     val volumeLevelState = rememberUpdatedState(volumeLevel)
     val maxVolumeState = rememberUpdatedState(maxVolume)
@@ -97,7 +105,10 @@ fun Modifier.videoPlayerControls(
     val doubleTapSeekMsState = rememberUpdatedState(doubleTapSeekMs)
     val seekZoneFractionState = rememberUpdatedState(seekZoneFraction)
     val seekZoneReachesEdgesState = rememberUpdatedState(seekZoneReachesEdges)
+    val controlsShowDelayState = rememberUpdatedState(controlsShowDelay)
     val longPressPlaybackSpeedState = rememberUpdatedState(longPressPlaybackSpeed)
+    val holdSpeedSlideState = rememberUpdatedState(holdSpeedSlide)
+    val onBoostSpeedChangeState = rememberUpdatedState(onBoostSpeedChange)
     val onSeekAccumulateState = rememberUpdatedState(onSeekAccumulate)
     val onExitFullscreenState = rememberUpdatedState(onExitFullscreen)
     val onExitFullscreenDragState = rememberUpdatedState(onExitFullscreenDrag)
@@ -123,6 +134,8 @@ fun Modifier.videoPlayerControls(
             ),
         )
 
+    // The player forces a left-to-right layout, so the app's own direction comes from the configuration.
+    val isRtlState = rememberUpdatedState(LocalConfiguration.current.layoutDirection == View.LAYOUT_DIRECTION_RTL)
     val haptics = LocalHapticFeedback.current
 
     val lastBrightnessApplied = remember { floatArrayOf(-2f) }
@@ -144,7 +157,12 @@ fun Modifier.videoPlayerControls(
             doubleTapSeekMs = doubleTapSeekMsState,
             seekZoneFraction = seekZoneFractionState,
             seekZoneReachesEdges = seekZoneReachesEdgesState,
+            controlsShowDelay = controlsShowDelayState,
             longPressPlaybackSpeed = longPressPlaybackSpeedState,
+            holdSpeedSlide = holdSpeedSlideState,
+            speedStep = speedSwipeStepState,
+            isRtl = isRtlState,
+            onBoostSpeedChange = onBoostSpeedChangeState,
             isSeekForwardActive = isSeekForwardActiveState,
             isSeekBackActive = isSeekBackActiveState,
             sideEdgeIgnorePx = sideEdgeIgnorePxState,
@@ -163,6 +181,7 @@ fun Modifier.videoPlayerControls(
         onShowVolumeChange = onShowVolumeChangeState,
         onSeekDragChange = onSeekDragChangeState,
         onSeekDragUpdate = onSeekDragUpdateState,
+        onSeekCancelArmed = onSeekCancelArmedState,
         brightnessLevel = brightnessLevelState,
         volumeLevel = volumeLevelState,
         maxVolume = maxVolumeState,

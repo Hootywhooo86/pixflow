@@ -50,6 +50,7 @@ internal fun linkDestination(link: YouTubeLink): LinkDestination? =
     when (link) {
         is YouTubeLink.Video -> videoDestination(link)
         is YouTubeLink.Short -> LinkDestination.Short(link.id)
+        is YouTubeLink.VideoList -> LinkDestination.Page(linkedVideosRoute(link.ids), playsVideo = true)
         else -> pageRoute(link)?.let(LinkDestination::Page)
     }
 
@@ -68,13 +69,14 @@ private fun videoDestination(link: YouTubeLink.Video): LinkDestination {
 
 private fun pageRoute(link: YouTubeLink): String? =
     when (link) {
-        is YouTubeLink.Video, is YouTubeLink.Short -> null
+        is YouTubeLink.Video, is YouTubeLink.Short, is YouTubeLink.VideoList -> null
         is YouTubeLink.Search -> searchRoute(link.query, SearchFilter(), depth = 1)
         is YouTubeLink.Playlist -> playlistRoute(link)
         is YouTubeLink.Album -> musicCollectionRoute(link.browseId)
         is YouTubeLink.Channel -> if (link.isMusic) musicArtistRoute(link.id) else youtubeChannelRoute(link.id)
         is YouTubeLink.ChannelHandle -> youtubeChannelRoute(link.handle)
         is YouTubeLink.LegacyChannel -> youtubeChannelRoute(link.url)
+        is YouTubeLink.Post -> communityPostRoute(link.id)
     }
 
 private fun playlistRoute(link: YouTubeLink.Playlist): String? =

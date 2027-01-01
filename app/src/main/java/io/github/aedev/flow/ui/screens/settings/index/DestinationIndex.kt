@@ -11,13 +11,14 @@ internal object DestinationIndex {
 
     /**
      * Pages about phone hardware or features TV leaves out: widgets, the navigation bar, local media,
-     * notifications, and the app lock, which needs a screen lock most TVs don't have.
+     * notifications and the background check behind automatic channel downloads, and the app lock, which needs a screen lock most TVs don't have.
      */
     private val notOnTv =
         setOf(
             SettingsDestination.WIDGETS,
             SettingsDestination.NAVIGATION_BAR,
             SettingsDestination.LOCAL_MEDIA,
+            SettingsDestination.CHANNEL_AUTO_DOWNLOAD,
             SettingsDestination.NOTIFICATIONS,
             SettingsDestination.SECURITY,
             SettingsDestination.FUN,
@@ -34,6 +35,7 @@ internal object DestinationIndex {
                 when (destination) {
                     in notOnTv -> SettingAvailability.NotOnTv
                     SettingsDestination.REMOTE_GUIDE -> SettingAvailability.TvOnly
+                    SettingsDestination.DISCORD_PRESENCE -> SettingAvailability.GithubOnly
                     else -> SettingAvailability.Always
                 },
         )
@@ -63,6 +65,7 @@ internal object DestinationIndex {
         when (destination) {
             SettingsDestination.HOME -> null
             SettingsDestination.TASTE -> R.string.taste_summary
+            SettingsDestination.INTERESTS -> R.string.taste_all_interests_summary
             SettingsDestination.HIDDEN_CONTENT -> R.string.taste_hidden_summary
             SettingsDestination.FAVOURITE_ARTISTS -> R.string.favourite_artists_summary
             SettingsDestination.DISCOVER_CHANNELS -> R.string.discover_channels_summary
@@ -86,6 +89,7 @@ internal object DestinationIndex {
             SettingsDestination.TOPICS -> R.string.settings_topics_summary
             SettingsDestination.INTEGRATIONS -> R.string.settings_integrations_summary
             SettingsDestination.SCROBBLING -> R.string.scrobbling_summary
+            SettingsDestination.DISCORD_PRESENCE -> R.string.discord_customize_summary
             SettingsDestination.BACKUP -> R.string.settings_backup_summary
             SettingsDestination.FAMILY -> R.string.family_summary
             SettingsDestination.QUEST -> R.string.quest_summary
@@ -95,6 +99,7 @@ internal object DestinationIndex {
             SettingsDestination.HISTORY -> R.string.settings_history_summary
             SettingsDestination.DOWNLOADS -> R.string.settings_downloads_summary
             SettingsDestination.LOCAL_MEDIA -> R.string.settings_local_media_summary
+            SettingsDestination.CHANNEL_AUTO_DOWNLOAD -> R.string.channel_auto_download_summary
             SettingsDestination.NOTIFICATIONS -> R.string.settings_item_notifications_subtitle
             SettingsDestination.NETWORK -> R.string.settings_network_summary
             SettingsDestination.WELLBEING -> R.string.settings_wellbeing_summary

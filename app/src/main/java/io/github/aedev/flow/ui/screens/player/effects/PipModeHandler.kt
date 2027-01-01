@@ -12,6 +12,8 @@ import io.github.aedev.flow.player.BackgroundPlaybackPolicy
 import io.github.aedev.flow.player.EnhancedPlayerManager
 import io.github.aedev.flow.player.GlobalPlayerState
 import io.github.aedev.flow.player.PictureInPictureHelper
+import io.github.aedev.flow.player.PipStop
+import io.github.aedev.flow.player.VideoSessionControls
 import io.github.aedev.flow.player.videoHandlesPipNext
 import io.github.aedev.flow.ui.screens.player.VideoPlayerViewModel
 
@@ -25,9 +27,11 @@ private fun PipBroadcastReceiverEffect(
     context: Context,
     onNext: () -> Unit,
     onBackground: () -> Unit,
+    onRetry: () -> Unit,
 ) {
     val currentOnNext by rememberUpdatedState(onNext)
     val currentOnBackground by rememberUpdatedState(onBackground)
+    val currentOnRetry by rememberUpdatedState(onRetry)
     DisposableEffect(Unit) {
         val receiver =
             PictureInPictureHelper.createPipActionReceiver(
@@ -40,6 +44,9 @@ private fun PipBroadcastReceiverEffect(
                     EnhancedPlayerManager.getInstance().stopBackgroundService()
                 },
                 onBackground = { currentOnBackground() },
+                onReplay = { EnhancedPlayerManager.getInstance().replay() },
+                onRetry = { currentOnRetry() },
+                onSeek = ::seekFromPip,
             )
 
         ContextCompat.registerReceiver(
@@ -59,6 +66,14 @@ private fun PipBroadcastReceiverEffect(
     }
 }
 
+private fun seekFromPip(forward: Boolean) {
+    val manager = EnhancedPlayerManager.getInstance()
+    val player = manager.getPlayer() ?: return
+    val stepMs = (PictureInPictureHelper.videoSeekSeconds ?: return) * 1_000L
+    val target = VideoSessionControls.seekTarget(player.currentPosition, if (forward) stepMs else -stepMs, player.duration)
+    if (player.isCurrentMediaItemLive) manager.seekToLiveTimeline(target) else manager.seekTo(target)
+}
+
 /**
  * Effect to update PiP params when playback state changes
  */
@@ -69,13 +84,18 @@ private fun PipParamsUpdateEffect(
     isBackgroundPlaybackMode: Boolean,
     videoAspectRatio: Float,
     hasNext: Boolean,
+    stop: PipStop?,
+    seekSeconds: Int?,
     activity: Activity?,
 ) {
-    LaunchedEffect(isPlaying, autoPipEnabled, isBackgroundPlaybackMode, videoAspectRatio, hasNext) {
-        val nextChanged = PictureInPictureHelper.videoHasNext != hasNext
+    LaunchedEffect(isPlaying, autoPipEnabled, isBackgroundPlaybackMode, videoAspectRatio, hasNext, stop, seekSeconds) {
+        val buttonsChanged =
+            PictureInPictureHelper.videoHasNext != hasNext || PictureInPictureHelper.videoSeekSeconds != seekSeconds
+        PictureInPictureHelper.setVideoSeekSeconds(seekSeconds)
         PictureInPictureHelper.setVideoHasNext(hasNext)
+        PictureInPictureHelper.setVideoStop(stop)
         // Related videos landing for a video behind Shorts must not overwrite the Shorts window's buttons.
-        if (nextChanged && !videoHandlesPipNext(PictureInPictureHelper.shortsNavigation)) return@LaunchedEffect
+        if (buttonsChanged && !videoHandlesPipNext(PictureInPictureHelper.shortsNavigation)) return@LaunchedEffect
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && activity != null) {
             val autoEnterEnabled =
                 BackgroundPlaybackPolicy.shouldEnterAutoPip(
@@ -97,6 +117,8 @@ private fun PipParamsUpdateEffect(
     DisposableEffect(activity) {
         onDispose {
             PictureInPictureHelper.setVideoHasNext(false)
+            PictureInPictureHelper.setVideoStop(null)
+            PictureInPictureHelper.setVideoSeekSeconds(null)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && activity != null) {
                 PictureInPictureHelper.updatePipParams(
                     activity = activity,
@@ -118,9 +140,15 @@ internal fun rememberPipPreferences(context: Context): PipPreferences {
     val autoPipEnabled by preferences.autoPipEnabled.collectAsStateWithLifecycle(initialValue = false)
     val manualPipButtonEnabled by preferences.manualPipButtonEnabled.collectAsStateWithLifecycle(initialValue = true)
 
+    val seekButtons by preferences.pipSeekButtons.collectAsStateWithLifecycle(initialValue = false)
+    val doubleTapSeconds by preferences.doubleTapSeekSeconds.collectAsStateWithLifecycle(
+        initialValue = VideoSessionControls.DEFAULT_SEEK_STEP_SECONDS,
+    )
+
     return PipPreferences(
         autoPipEnabled = autoPipEnabled,
         manualPipButtonEnabled = manualPipButtonEnabled,
+        seekSeconds = VideoSessionControls.seekStepSeconds(seekButtons, doubleTapSeconds),
     )
 }
 
@@ -130,6 +158,7 @@ internal fun rememberPipPreferences(context: Context): PipPreferences {
 internal data class PipPreferences(
     val autoPipEnabled: Boolean,
     val manualPipButtonEnabled: Boolean,
+    val seekSeconds: Int?,
 )
 
 /**
@@ -144,17 +173,19 @@ internal fun SetupPipEffects(
     videoAspectRatio: Float,
     pipPreferences: PipPreferences,
     hasNext: Boolean,
+    stop: PipStop?,
     playerViewModel: VideoPlayerViewModel,
 ) {
     // Register broadcast receiver
     PipBroadcastReceiverEffect(
         context = context,
         onNext = { playerViewModel.playNext() },
-        // A PiP window can't be sent back; finishing closes it and onDestroy keeps the background audio.
+        // Sending the task back closes the window, as Close does; finish() left it open on HyperOS (#2785).
         onBackground = {
             playerViewModel.startBackgroundPlayback()
-            activity?.finish()
+            activity?.moveTaskToBack(false)
         },
+        onRetry = { playerViewModel.retryLoadVideo() },
     )
 
     // Update PiP params
@@ -164,6 +195,8 @@ internal fun SetupPipEffects(
         isBackgroundPlaybackMode = isBackgroundPlaybackMode,
         videoAspectRatio = videoAspectRatio,
         hasNext = hasNext,
+        stop = stop,
+        seekSeconds = pipPreferences.seekSeconds,
         activity = activity,
     )
 }

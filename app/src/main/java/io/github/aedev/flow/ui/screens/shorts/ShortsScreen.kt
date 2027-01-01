@@ -13,6 +13,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,16 +40,13 @@ import io.github.aedev.flow.data.shorts.queue.ShortsQueueSource
 import io.github.aedev.flow.player.GlobalPlayerState
 import io.github.aedev.flow.player.shorts.ShortsPlayerPool
 import io.github.aedev.flow.ui.components.shared.CommentSortFilter
-import io.github.aedev.flow.ui.components.shared.FlowCommentsBottomSheet
 import io.github.aedev.flow.ui.components.shared.FlowDescriptionBottomSheet
 import io.github.aedev.flow.ui.components.shared.FlowErrorState
 import io.github.aedev.flow.ui.components.shared.FlowLoadingIndicator
 import io.github.aedev.flow.ui.components.shared.MediaSheetSlot
-import io.github.aedev.flow.ui.components.shared.applyVideoCommentFilters
 import io.github.aedev.flow.ui.components.shared.defaultSheetExpandedHeight
 import io.github.aedev.flow.ui.components.shared.rememberVideoShareAction
-import io.github.aedev.flow.ui.components.shared.timedCommentOrders
-import io.github.aedev.flow.ui.components.shared.videoCommentSortFor
+import io.github.aedev.flow.ui.components.shared.savedcomments.OpenOnSavedCommentsEffect
 import io.github.aedev.flow.ui.components.shorts.SHORTS_SHEET_HEIGHT_FRACTION
 import io.github.aedev.flow.ui.components.shorts.ShortsDownloadSheet
 import io.github.aedev.flow.ui.components.shorts.ShortsReelActions
@@ -63,6 +61,7 @@ import io.github.aedev.flow.ui.theme.PlayerScrim
 import io.github.aedev.flow.ui.utils.rememberIsOnWifi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 private val SnackbarBottomPadding = 80.dp
 
@@ -74,6 +73,7 @@ fun ShortsScreen(
     onChannelClick: (String) -> Unit,
     bottomNavOverlayPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
+    onSearch: (() -> Unit)? = null,
     viewModel: ShortsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -87,9 +87,16 @@ fun ShortsScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarMessage by viewModel.snackbarMessage.collectAsState()
+    val undoLabel = stringResource(R.string.undo)
     LaunchedEffect(snackbarMessage) {
         snackbarMessage?.let { message ->
-            snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Short)
+            val result =
+                snackbarHostState.showSnackbar(
+                    message = message.text,
+                    actionLabel = message.undo?.let { undoLabel },
+                    duration = SnackbarDuration.Short,
+                )
+            if (result == SnackbarResult.ActionPerformed) message.undo?.invoke()
             viewModel.clearSnackbar()
         }
     }
@@ -107,20 +114,11 @@ fun ShortsScreen(
     }
 
     var showCommentsSheet by remember { mutableStateOf(false) }
+    var commentsOpenOn by remember { mutableStateOf(CommentSortFilter.TOP) }
     var showDescriptionSheet by remember { mutableStateOf(false) }
+    var keyHoldActive by remember { mutableStateOf(false) }
     val settingsSheet = remember { ShortsSettingsSheetState() }
-    var commentSortFilter by remember { mutableStateOf(CommentSortFilter.TOP) }
-    val comments by viewModel.commentsState.collectAsState()
-    val isLoadingComments by viewModel.isLoadingComments.collectAsState()
-    val commentSortOptions by viewModel.commentSortOptions.collectAsState()
-    val isLoadingMoreComments by viewModel.isLoadingMoreComments.collectAsState()
-    val hasMoreComments by viewModel.hasMoreComments.collectAsState()
-    val commentTotalText by viewModel.commentTotalText.collectAsState()
-    val commentsDisabled by viewModel.commentsDisabled.collectAsState()
-    val visibleComments =
-        remember(comments, commentSortFilter) {
-            applyVideoCommentFilters(comments, commentSortFilter)
-        }
+    val descriptionPages by viewModel.shortDescriptionPages.collectAsState()
 
     LaunchedEffect(source) { viewModel.load(source) }
 
@@ -173,14 +171,17 @@ fun ShortsScreen(
                 ShortsPipActionEffect(pagerState = pagerState, isInPip = isInPip)
 
                 LaunchedEffect(pagerState.currentPage) { viewModel.updateCurrentIndex(pagerState.currentPage) }
+                LaunchedEffect(pagerState) { viewModel.restoredPage.collect { pagerState.scrollToPage(it) } }
                 LaunchedEffect(pagerState.settledPage) {
                     if (settingsSheet.isOpen && settingsSheet.targetIndex != pagerState.settledPage) settingsSheet.close()
                 }
 
+                val playPage by rememberShortsPlayPage(pagerState)
                 ShortsPagerPlaybackEffects(
-                    pagerState = pagerState,
+                    playPage = playPage,
                     shorts = uiState.shorts,
                     targetHeight = shortsTargetHeight,
+                    isWifi = isWifi,
                     playerPreferences = playerPreferences,
                     viewModel = viewModel,
                 )
@@ -193,6 +194,7 @@ fun ShortsScreen(
                             pagerState = pagerState,
                             shortIdAt = { uiState.shorts.getOrNull(it)?.id },
                             playerPreferences = playerPreferences,
+                            onHoldChange = { keyHoldActive = it },
                         ),
                     beyondViewportPageCount = 1,
                     key = { uiState.shorts[it].id },
@@ -200,18 +202,20 @@ fun ShortsScreen(
                     val short = uiState.shorts[page]
                     ShortsReelPage(
                         short = short,
-                        isActive = page == pagerState.currentPage,
+                        isActive = page == playPage,
+                        attachSurface = abs(page - playPage) <= 1,
                         pageIndex = page,
                         viewModel = viewModel,
                         settings = reelSettings,
                         sheetInsets = sheetInsets,
                         screenSheetOpen = screenSheetOpen,
                         bottomNavOverlayPadding = bottomNavOverlayPadding,
+                        keyHoldActive = keyHoldActive && page == playPage,
                         actions =
                             ShortsReelActions(
                                 onChannelClick = { onChannelClick(short.channelId) },
                                 onCommentsClick = {
-                                    commentSortFilter = CommentSortFilter.TOP
+                                    commentsOpenOn = CommentSortFilter.TOP
                                     viewModel.loadComments(short.id)
                                     showCommentsSheet = true
                                 },
@@ -241,50 +245,35 @@ fun ShortsScreen(
             }
         }
 
-        if (showCommentsSheet) {
+        val commentedShort = uiState.shorts.getOrNull(uiState.currentIndex)
+        OpenOnSavedCommentsEffect(commentedShort?.id) {
+            commentsOpenOn = CommentSortFilter.SAVED
+            commentedShort?.id?.let(viewModel::loadComments)
+            showCommentsSheet = true
+        }
+        if (showCommentsSheet && commentedShort != null) {
             DisposableEffect(Unit) { onDispose { sheetInsets.release() } }
-            FlowCommentsBottomSheet(
-                comments = visibleComments,
-                isLoading = isLoadingComments,
-                selectedFilter = commentSortFilter,
-                totalText = commentTotalText,
-                showTimed = true,
-                onFilterChanged = { filter ->
-                    commentSortFilter = filter
-                    uiState.shorts.getOrNull(uiState.currentIndex)?.id?.let { videoId ->
-                        if (filter == CommentSortFilter.TIMED) {
-                            viewModel.selectTimedComments(videoId, timedCommentOrders(commentSortOptions))
-                        } else {
-                            videoCommentSortFor(commentSortOptions, filter)?.let { sort -> viewModel.selectCommentSort(videoId, sort) }
-                        }
-                    }
-                },
-                isLoadingMore = isLoadingMoreComments,
-                hasMore = commentSortFilter == CommentSortFilter.TIMED && hasMoreComments,
-                onLoadMore = {
-                    uiState.shorts
-                        .getOrNull(uiState.currentIndex)
-                        ?.id
-                        ?.let(viewModel::loadMoreComments)
-                },
-                onLoadReplies = { viewModel.loadCommentReplies(it) },
+            ShortsCommentsSheet(
+                short = commentedShort,
+                viewModel = viewModel,
                 onAuthorClick = { authorChannelRef ->
                     showCommentsSheet = false
                     onChannelClick(authorChannelRef)
                 },
                 expandedHeight = sheetExpandedHeight,
                 onSheetProgressChange = { progress -> sheetInsets.follow(sheetExpandedHeightPx * progress) },
-                dismissOnOutsideTap = true,
                 onDismiss = { showCommentsSheet = false },
-                isDisabled = commentsDisabled,
+                openOn = commentsOpenOn,
             )
         }
 
         if (showDescriptionSheet && uiState.shorts.isNotEmpty()) {
             DisposableEffect(Unit) { onDispose { sheetInsets.release() } }
             val safeIndex = uiState.currentIndex.coerceIn(0, uiState.shorts.size - 1)
+            val short = uiState.shorts[safeIndex]
             FlowDescriptionBottomSheet(
-                video = uiState.shorts[safeIndex].toVideo(),
+                video = short.toVideo(),
+                descriptionPage = descriptionPages[short.id],
                 expandedHeight = sheetExpandedHeight,
                 onSheetProgressChange = { progress -> sheetInsets.follow(sheetExpandedHeightPx * progress) },
                 dismissOnOutsideTap = true,
@@ -306,6 +295,10 @@ fun ShortsScreen(
                 onNotInterested = { viewModel.notInterested(settingsShort) },
                 onBlockChannel = { viewModel.blockChannel(settingsShort) },
                 onDownload = { scope.launch { settingsSheet.prepareDownload(settingsShort, viewModel) } },
+                onDescription = {
+                    viewModel.loadShortDescription(settingsShort.id)
+                    showDescriptionSheet = true
+                },
                 onDismiss = settingsSheet::close,
                 expandedHeight = sheetExpandedHeight,
                 onSheetProgressChange = { progress -> sheetInsets.follow(sheetExpandedHeightPx * progress) },
@@ -330,6 +323,7 @@ fun ShortsScreen(
             showBackButton = source != ShortsQueueSource.Feed,
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),
+            onSearch = onSearch,
         )
 
         if (isInPip) return@BoxWithConstraints

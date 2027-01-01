@@ -29,6 +29,7 @@ import io.github.aedev.flow.applock.AppLock
 import io.github.aedev.flow.data.contentfilter.aislist.AiListRepository
 import io.github.aedev.flow.data.local.AppUiModePreferences
 import io.github.aedev.flow.data.local.PlayerPreferences
+import io.github.aedev.flow.data.local.WatchProgressStore
 import io.github.aedev.flow.data.recommendation.FlowNeuroEngine
 import io.github.aedev.flow.data.repository.DeArrowRepository
 import io.github.aedev.flow.data.repository.OriginalTitleRepository
@@ -40,6 +41,7 @@ import io.github.aedev.flow.player.GlobalPlayerState
 import io.github.aedev.flow.ui.FlowApp
 import io.github.aedev.flow.ui.IncomingLinks
 import io.github.aedev.flow.ui.components.applock.AppLockScreen
+import io.github.aedev.flow.ui.components.profiles.AccountPrompts
 import io.github.aedev.flow.ui.components.profiles.ProfileSwitchingOverlay
 import io.github.aedev.flow.ui.components.shared.AppHaptics
 import io.github.aedev.flow.ui.components.shared.ProvideChannelGroupLabels
@@ -60,7 +62,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Everything MainActivity shows: the theme gate, the phone or TV app, a crash report from the last session, and the
- * providers every screen reads. [onUiRoot] reports which of phone or TV is showing.
+ * providers every screen reads. [onUiRoot] reports which of phone or TV is showing. [accountPrompts] shows a build's
+ * account dialogs over the phone app; builds without sign-in pass none.
  */
 @Composable
 internal fun FlowRoot(
@@ -70,9 +73,11 @@ internal fun FlowRoot(
     originalTitles: OriginalTitleRepository,
     deArrow: DeArrowRepository,
     aiList: AiListRepository,
+    watchProgress: WatchProgressStore,
     appIconController: AppIconController,
     appLock: AppLock,
     onUiRoot: (AppUiRoot) -> Unit,
+    accountPrompts: AccountPrompts? = null,
 ) {
     // Nothing is composed until the theme is known: the splash covers the wait, and the app
     // composes once in the right theme instead of twice. The same for the app lock, so nothing
@@ -139,7 +144,7 @@ internal fun FlowRoot(
                     // Card preferences and watch progress are collected once here. Cards used to
                     // collect them individually, so a feed of ten opened ten Room observers and
                     // fifty DataStore collectors.
-                    ProvideVideoCardState(originalTitles, deArrow, aiList) {
+                    ProvideVideoCardState(originalTitles, deArrow, aiList, watchProgress = watchProgress) {
                         Box(
                             modifier =
                                 Modifier
@@ -196,6 +201,7 @@ internal fun FlowRoot(
                                         }
                                     }
                                 }
+                                if (appUiRoot == AppUiRoot.MOBILE) accountPrompts?.Content()
                                 ProfileSwitchingOverlay(
                                     currentTone = splashTone.name,
                                     onSplashTone = { name ->

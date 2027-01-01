@@ -44,16 +44,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import io.github.aedev.flow.R
+import io.github.aedev.flow.data.images.MusicArtwork
 import io.github.aedev.flow.ui.components.layout.LocalFlowBottomInsets
+import io.github.aedev.flow.ui.components.shared.FlowLoadingIndicator
+import io.github.aedev.flow.ui.components.shared.LocalSharedArtworkImages
 import io.github.aedev.flow.ui.components.shared.connectedButtonShapes
 import io.github.aedev.flow.ui.components.shared.flowHeroArtworkSize
+import io.github.aedev.flow.ui.components.shared.sharedArtwork
 import io.github.aedev.flow.ui.pixel.Button
 import io.github.aedev.flow.ui.pixel.CircularProgressIndicator
 import io.github.aedev.flow.ui.pixel.FilledTonalButton
@@ -74,12 +80,16 @@ internal data class CollectionHeaderState(
     val metadata: String,
     val description: String,
     val artworkUrl: String,
+    /** The id the page was opened with, which the tapped card's artwork shares. */
+    val artworkKey: String?,
     val isSaved: Boolean,
     val canSave: Boolean,
     val canShare: Boolean,
     val downloadProgress: Float?,
     /** Saved as a downloaded collection; downloading again picks up only what is new. */
     val isDownloaded: Boolean = false,
+    /** Play goes on with a podcast's last unfinished episode. */
+    val continues: Boolean = false,
 )
 
 /** One entry of the header's ⋮ menu. */
@@ -113,11 +123,11 @@ internal fun MusicCollectionHero(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        CollectionArtwork(state.artworkUrl, Modifier.size(flowHeroArtworkSize()))
+        CollectionArtwork(state.artworkUrl, state.artworkKey, Modifier.size(flowHeroArtworkSize()))
         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             CollectionTitleBlock(state, actions, centered = true)
         }
-        CollectionPrimaryActions(actions)
+        CollectionPrimaryActions(actions, state.continues)
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             CollectionSecondaryActions(state, actions)
             Spacer(Modifier.weight(1f))
@@ -141,28 +151,61 @@ internal fun MusicCollectionHeaderPane(
         Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // The cover gives way when the pane is short, as on a TV, so the actions under it stay on screen.
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CollectionArtwork(state.artworkUrl, Modifier.weight(1f, fill = false))
+                CollectionArtwork(state.artworkUrl, state.artworkKey, Modifier.weight(1f, fill = false))
                 CollectionTitleBlock(state, actions, centered = false)
             }
             CollectionSecondaryActions(state, actions)
-            CollectionPrimaryActions(actions)
+            CollectionPrimaryActions(actions, state.continues)
         }
     }
 }
 
+/**
+ * The collection's cover. Opened from a card, it shows the card's image until its own has loaded,
+ * so the artwork flying in from the card is never blank.
+ */
 @Composable
-private fun CollectionArtwork(
+internal fun CollectionArtwork(
     url: String,
+    artworkKey: String?,
     modifier: Modifier,
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        modifier = modifier.aspectRatio(1f),
-    ) {
-        if (url.isNotBlank()) {
-            AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    val shape = MaterialTheme.shapes.extraLarge
+    val context = LocalContext.current
+    val cardImage = LocalSharedArtworkImages.current?.get(artworkKey)
+    val data = url.ifBlank { cardImage?.url.orEmpty() }
+    val request =
+        remember(data, cardImage) {
+            ImageRequest
+                .Builder(context)
+                .data(MusicArtwork(videoId = "", thumbnailUrl = data))
+                .placeholderMemoryCacheKey(cardImage?.memoryCacheKey)
+                .build()
         }
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = modifier.aspectRatio(1f).sharedArtwork(artworkKey, shape),
+    ) {
+        if (data.isNotBlank()) {
+            AsyncImage(model = request, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+    }
+}
+
+/** The page's shape while the collection loads: its cover in the hero's place, so the card's artwork has somewhere to land. */
+@Composable
+internal fun MusicCollectionLoadingHero(
+    artworkKey: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CollectionArtwork(url = "", artworkKey = artworkKey, modifier = Modifier.size(flowHeroArtworkSize()))
+        FlowLoadingIndicator()
     }
 }
 
@@ -226,7 +269,10 @@ private fun ColumnScope.CollectionTitleBlock(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CollectionPrimaryActions(actions: CollectionHeaderActions) {
+private fun CollectionPrimaryActions(
+    actions: CollectionHeaderActions,
+    continues: Boolean,
+) {
     val height = ButtonDefaults.MediumContainerHeight
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -240,7 +286,7 @@ private fun CollectionPrimaryActions(actions: CollectionHeaderActions) {
             contentPadding = ButtonDefaults.contentPaddingFor(height),
             modifier = Modifier.weight(1f).heightIn(min = height),
         ) {
-            ActionLabel(Icons.Rounded.PlayArrow, stringResource(R.string.play), height)
+            ActionLabel(Icons.Rounded.PlayArrow, stringResource(if (continues) R.string.podcast_continue else R.string.play), height)
         }
         FilledTonalButton(
             onClick = actions.onShuffle,

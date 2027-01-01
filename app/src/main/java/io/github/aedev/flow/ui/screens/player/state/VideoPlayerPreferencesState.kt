@@ -6,14 +6,19 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import io.github.aedev.flow.data.local.ControlsShowDelay
 import io.github.aedev.flow.data.local.DEFAULT_SPEED_SWIPE_STEP
 import io.github.aedev.flow.data.local.DEFAULT_SPHERICAL_DRAG_SPEED
 import io.github.aedev.flow.data.local.DoubleTapSeekZone
+import io.github.aedev.flow.data.local.FullscreenPictureSize
 import io.github.aedev.flow.data.local.FullscreenSidePanelWidth
 import io.github.aedev.flow.data.local.GestureOverlayStyle
 import io.github.aedev.flow.data.local.HomeFeedColumns
+import io.github.aedev.flow.data.local.IdleProgressBar
+import io.github.aedev.flow.data.local.PinchZoomMode
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.local.PlayerRelatedCardStyle
+import io.github.aedev.flow.data.local.SeekIndicatorStyle
 import io.github.aedev.flow.data.local.SpeedSwipeSide
 import io.github.aedev.flow.data.local.SponsorBlockSkipButtonStyle
 import io.github.aedev.flow.player.stream.CaptionTrackResolver
@@ -42,9 +47,14 @@ internal class VideoPlayerPreferencesState(
     val sponsorBlockEnabled: Boolean,
     val doubleTapSeekSeconds: Int,
     val doubleTapSeekZone: DoubleTapSeekZone,
+    val controlsShowDelay: ControlsShowDelay,
+    val seekIndicatorStyle: SeekIndicatorStyle,
     val longPressPlaybackSpeed: Float,
     val speedSwipeSide: SpeedSwipeSide,
     val speedSwipeStep: Float,
+    val twoFingerSpeedSwipe: Boolean,
+    val pinchZoomMode: PinchZoomMode,
+    val holdSpeedSlide: Boolean,
     val disableShortsPlayer: Boolean,
     val showShortsPlayerPrompt: Boolean,
     val savedSubtitleStyle: SubtitleStyle,
@@ -56,7 +66,9 @@ internal class VideoPlayerPreferencesState(
     val ambientImmersiveEnabled: Boolean,
     val ambientImmersiveScrollDim: Boolean,
     val ambientGlowInBatterySaver: Boolean,
+    val ambientResponsive: Boolean,
     val adaptivePlayerSizeEnabled: Boolean,
+    val idleProgressBar: IdleProgressBar,
     val playerScrollAwayEnabled: Boolean,
     val groupedQualitySelectorEnabled: Boolean,
     val lockModeEnabled: Boolean,
@@ -64,13 +76,15 @@ internal class VideoPlayerPreferencesState(
     val preferredSubtitleLanguage: String,
     val transcriptLanguage: String,
     val commentsPreviewEnabled: Boolean,
+    val sidePaneComments: Boolean,
     val showRelatedVideos: Boolean,
+    val showRelatedCollections: Boolean,
     val relatedCardStyle: PlayerRelatedCardStyle,
     val feedColumns: HomeFeedColumns,
     val deArrowEnabled: Boolean,
     val tiltFullscreenRotationLocked: Boolean,
     val fullscreenSidePanelWidth: FullscreenSidePanelWidth,
-    val fullscreenZoomToFill: Boolean,
+    val fullscreenStartSize: FullscreenPictureSize,
 )
 
 @Composable
@@ -92,9 +106,14 @@ internal fun rememberVideoPlayerPreferences(context: Context): VideoPlayerPrefer
     val sponsorBlockEnabled by playerPreferences.sponsorBlockEnabled.collectAsState(initial = false)
     val doubleTapSeekSeconds by playerPreferences.doubleTapSeekSeconds.collectAsState(initial = 10)
     val doubleTapSeekZone by playerPreferences.doubleTapSeekZone.collectAsState(initial = DoubleTapSeekZone.NORMAL)
+    val controlsShowDelay by playerPreferences.controlsShowDelay.collectAsState(initial = ControlsShowDelay.DOUBLE_TAP)
+    val seekIndicatorStyle by playerPreferences.seekIndicatorStyle.collectAsState(initial = SeekIndicatorStyle.DOME)
     val longPressPlaybackSpeed by playerPreferences.longPressPlaybackSpeed.collectAsState(initial = 2.0f)
     val speedSwipeSide by playerPreferences.speedSwipeSide.collectAsState(initial = SpeedSwipeSide.OFF)
     val speedSwipeStep by playerPreferences.speedSwipeStep.collectAsState(initial = DEFAULT_SPEED_SWIPE_STEP)
+    val twoFingerSpeedSwipe by playerPreferences.twoFingerSpeedSwipe.collectAsState(initial = false)
+    val pinchZoomMode by playerPreferences.pinchZoomMode.collectAsState(initial = PinchZoomMode.ZOOM_IN_OUT)
+    val holdSpeedSlide by playerPreferences.holdSpeedSlide.collectAsState(initial = true)
     val disableShortsPlayer by playerPreferences.effectiveDisableShortsPlayer.collectAsState(initial = false)
     val showShortsPlayerPrompt by playerPreferences.showShortsPlayerPrompt.collectAsState(initial = true)
     val savedSubtitleStyle by playerPreferences.subtitleStyle.collectAsState(initial = SubtitleStyle())
@@ -106,7 +125,9 @@ internal fun rememberVideoPlayerPreferences(context: Context): VideoPlayerPrefer
     val ambientImmersiveEnabled by playerPreferences.videoAmbientImmersiveEnabled.collectAsState(initial = false)
     val ambientImmersiveScrollDim by playerPreferences.videoAmbientImmersiveScrollDim.collectAsState(initial = true)
     val ambientGlowInBatterySaver by playerPreferences.videoAmbientGlowInBatterySaver.collectAsState(initial = false)
+    val ambientResponsive by playerPreferences.videoAmbientResponsive.collectAsState(initial = false)
     val adaptivePlayerSizeEnabled by playerPreferences.adaptivePlayerSizeEnabled.collectAsState(initial = true)
+    val idleProgressBar by playerPreferences.idleProgressBar.collectAsState(initial = IdleProgressBar.ON_VIDEO)
     val playerScrollAwayEnabled by playerPreferences.playerScrollAwayEnabled.collectAsState(initial = false)
     val groupedQualitySelectorEnabled by playerPreferences.groupedQualitySelectorEnabled.collectAsState(initial = false)
     val lockModeEnabled by playerPreferences.overlayLockModeEnabled.collectAsState(initial = false)
@@ -116,14 +137,16 @@ internal fun rememberVideoPlayerPreferences(context: Context): VideoPlayerPrefer
     val transcriptLanguage by playerPreferences.transcriptLanguage
         .collectAsState(initial = CaptionTrackResolver.NO_PREFERRED_LANGUAGE)
     val commentsPreviewEnabled by playerPreferences.commentsPreviewEnabled.collectAsState(initial = true)
+    val sidePaneComments by playerPreferences.sidePaneComments.collectAsState(initial = false)
     val showRelatedVideos by playerPreferences.showRelatedVideos.collectAsState(initial = true)
+    val showRelatedCollections by playerPreferences.showRelatedCollections.collectAsState(initial = true)
     val relatedCardStyle by playerPreferences.playerRelatedCardStyle.collectAsState(initial = PlayerRelatedCardStyle.FULL_WIDTH)
     val feedColumns by playerPreferences.homeFeedColumns.collectAsState(initial = HomeFeedColumns.AUTO)
     val deArrowEnabled by playerPreferences.deArrowEnabled.collectAsState(initial = false)
     val tiltFullscreenRotationLocked by playerPreferences.tiltFullscreenRotationLocked.collectAsState(initial = false)
     val fullscreenSidePanelWidth by playerPreferences.fullscreenSidePanelWidth
         .collectAsState(initial = FullscreenSidePanelWidth.DEFAULT)
-    val fullscreenZoomToFill by playerPreferences.fullscreenZoomToFill.collectAsState(initial = false)
+    val fullscreenStartSize by playerPreferences.fullscreenStartSize.collectAsState(initial = FullscreenPictureSize.FIT)
 
     return VideoPlayerPreferencesState(
         preferences = playerPreferences,
@@ -142,9 +165,14 @@ internal fun rememberVideoPlayerPreferences(context: Context): VideoPlayerPrefer
         sponsorBlockEnabled = sponsorBlockEnabled,
         doubleTapSeekSeconds = doubleTapSeekSeconds,
         doubleTapSeekZone = doubleTapSeekZone,
+        controlsShowDelay = controlsShowDelay,
+        seekIndicatorStyle = seekIndicatorStyle,
         longPressPlaybackSpeed = longPressPlaybackSpeed,
         speedSwipeSide = speedSwipeSide,
         speedSwipeStep = speedSwipeStep,
+        twoFingerSpeedSwipe = twoFingerSpeedSwipe,
+        pinchZoomMode = pinchZoomMode,
+        holdSpeedSlide = holdSpeedSlide,
         disableShortsPlayer = disableShortsPlayer,
         showShortsPlayerPrompt = showShortsPlayerPrompt,
         savedSubtitleStyle = savedSubtitleStyle,
@@ -156,7 +184,9 @@ internal fun rememberVideoPlayerPreferences(context: Context): VideoPlayerPrefer
         ambientImmersiveEnabled = ambientImmersiveEnabled,
         ambientImmersiveScrollDim = ambientImmersiveScrollDim,
         ambientGlowInBatterySaver = ambientGlowInBatterySaver,
+        ambientResponsive = ambientResponsive,
         adaptivePlayerSizeEnabled = adaptivePlayerSizeEnabled,
+        idleProgressBar = idleProgressBar,
         playerScrollAwayEnabled = playerScrollAwayEnabled,
         groupedQualitySelectorEnabled = groupedQualitySelectorEnabled,
         lockModeEnabled = lockModeEnabled,
@@ -164,12 +194,14 @@ internal fun rememberVideoPlayerPreferences(context: Context): VideoPlayerPrefer
         preferredSubtitleLanguage = preferredSubtitleLanguage,
         transcriptLanguage = transcriptLanguage,
         commentsPreviewEnabled = commentsPreviewEnabled,
+        sidePaneComments = sidePaneComments,
         showRelatedVideos = showRelatedVideos,
+        showRelatedCollections = showRelatedCollections,
         relatedCardStyle = relatedCardStyle,
         feedColumns = feedColumns,
         deArrowEnabled = deArrowEnabled,
         tiltFullscreenRotationLocked = tiltFullscreenRotationLocked,
         fullscreenSidePanelWidth = fullscreenSidePanelWidth,
-        fullscreenZoomToFill = fullscreenZoomToFill,
+        fullscreenStartSize = fullscreenStartSize,
     )
 }

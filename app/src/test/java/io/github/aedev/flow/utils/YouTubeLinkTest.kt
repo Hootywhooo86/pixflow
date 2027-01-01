@@ -170,12 +170,23 @@ class YouTubeLinkTest {
     }
 
     @Test
+    fun `reads a community post link`() {
+        assertParses(
+            YouTubeLink.Post("UgkxKEltTHuMPh3O9wcRik3GPcX_lA3qrgpK"),
+            "https://www.youtube.com/post/UgkxKEltTHuMPh3O9wcRik3GPcX_lA3qrgpK",
+            "https://youtube.com/post/UgkxKEltTHuMPh3O9wcRik3GPcX_lA3qrgpK?si=abc",
+            "Look at this https://m.youtube.com/post/UgkxKEltTHuMPh3O9wcRik3GPcX_lA3qrgpK",
+        )
+    }
+
+    @Test
     fun `an unknown or malformed path is never guessed to be a video`() {
         assertParses(
             null,
             "https://www.youtube.com/",
             "https://www.youtube.com/feed/subscriptions",
-            "https://www.youtube.com/post/UgkxAbCdEfGhIjKlMnOpQrStUvWxYz",
+            "https://www.youtube.com/post/",
+            "https://www.youtube.com/post/not-a-post",
             "https://www.youtube.com/watch?v=short",
             "https://www.youtube.com/shorts/tooShort",
             "https://www.youtube.com/channel/notAChannelId",
@@ -183,5 +194,33 @@ class YouTubeLinkTest {
             "https://music.youtube.com/browse/FEmusic_home",
             "https://youtu.be/",
         )
+    }
+
+    @Test
+    fun `music search plays a pasted video or playlist as music`() {
+        assertThat(parseYouTubeLink("https://youtu.be/$video")?.asMusic()).isEqualTo(Video(video, isMusic = true))
+        assertThat(parseYouTubeLink("https://www.youtube.com/playlist?list=PL123")?.asMusic()).isEqualTo(Playlist("PL123", isMusic = true))
+    }
+
+    @Test
+    fun `a watch_videos link is its videos in order, never a channel`() {
+        val other = "jNQXAC9IVRw"
+        assertParses(
+            YouTubeLink.VideoList(listOf(video, other)),
+            "https://www.youtube.com/watch_videos?video_ids=$video,$other,$video",
+            "https://m.youtube.com/watch_videos?video_ids=$video%2C$other",
+        )
+        assertParses(null, "https://www.youtube.com/watch_videos", "https://www.youtube.com/watch_videos?video_ids=nope")
+    }
+
+    @Test
+    fun `a watch_videos link carries the first 50 YouTube videos`() {
+        val ids = (0 until 60).map { "video${it.toString().padStart(6, '0')}" }
+
+        val url = watchVideosUrl(listOf("not a video") + ids + ids.first())
+
+        assertThat(url).startsWith("https://www.youtube.com/watch_videos?video_ids=${ids.first()},")
+        assertThat(parseYouTubeLink(url!!)).isEqualTo(YouTubeLink.VideoList(ids.take(WATCH_VIDEOS_LIMIT)))
+        assertThat(watchVideosUrl(listOf("short"))).isNull()
     }
 }

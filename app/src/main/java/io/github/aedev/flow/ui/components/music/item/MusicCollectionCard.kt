@@ -38,12 +38,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.aedev.flow.R
+import io.github.aedev.flow.data.images.MusicArtwork
 import io.github.aedev.flow.ui.components.currentGridThumbnailHeight
 import io.github.aedev.flow.ui.components.music.common.MusicNowPlayingOverlay
 import io.github.aedev.flow.ui.components.music.common.isTrackPlaying
 import io.github.aedev.flow.ui.components.shared.DownloadedBadge
+import io.github.aedev.flow.ui.components.shared.LocalSharedArtworkImages
+import io.github.aedev.flow.ui.components.shared.SharedArtworkImage
 import io.github.aedev.flow.ui.components.shared.focusLift
 import io.github.aedev.flow.ui.components.shared.onMenuKey
+import io.github.aedev.flow.ui.components.shared.sharedArtwork
 import io.github.aedev.flow.ui.components.shared.titleMarquee
 import io.github.aedev.flow.ui.components.shared.titleMarqueeOverflow
 import io.github.aedev.flow.ui.pixel.Icon
@@ -76,10 +80,17 @@ fun MusicCollectionCard(
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     trailingContent: (@Composable BoxScope.() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    artworkKey: String? = null,
 ) {
     val textAlign = if (horizontalAlignment == Alignment.CenterHorizontally) TextAlign.Center else TextAlign.Start
 
     val interactionSource = remember { MutableInteractionSource() }
+    val artworkImages = LocalSharedArtworkImages.current
+    // A square cover is asked for at the size it is drawn; YouTube's square tiers would crop a 16:9 one.
+    val artwork: Any? =
+        remember(thumbnailUrl, aspectRatio) {
+            if (thumbnailUrl != null && aspectRatio == 1f) MusicArtwork(videoId = "", thumbnailUrl = thumbnailUrl) else thumbnailUrl
+        }
     Column(
         horizontalAlignment = horizontalAlignment,
         modifier =
@@ -96,13 +107,20 @@ fun MusicCollectionCard(
     ) {
         Box {
             AsyncImage(
-                model = thumbnailUrl,
+                model = artwork,
                 contentDescription = title,
                 contentScale = ContentScale.Crop,
+                onSuccess =
+                    if (artworkKey != null && artworkImages != null && thumbnailUrl != null) {
+                        { artworkImages.put(artworkKey, SharedArtworkImage(thumbnailUrl, it.result.memoryCacheKey)) }
+                    } else {
+                        null
+                    },
                 modifier =
                     Modifier
                         .then(if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier.height(thumbnailHeight))
                         .aspectRatio(aspectRatio)
+                        .sharedArtwork(artworkKey, shape)
                         .clip(shape),
             )
             if (isPlaying) {

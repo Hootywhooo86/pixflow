@@ -18,6 +18,7 @@ import io.github.aedev.flow.R
 import io.github.aedev.flow.data.music.model.MusicItemType
 import io.github.aedev.flow.data.music.model.MusicPlaylist
 import io.github.aedev.flow.data.music.model.MusicTrack
+import io.github.aedev.flow.data.recommendation.MusicSection
 import io.github.aedev.flow.data.recommendation.music.MusicTimeBucket
 import io.github.aedev.flow.innertube.pages.HomePage
 import io.github.aedev.flow.innertube.pages.MoodAndGenres
@@ -52,6 +53,7 @@ fun LazyListScope.musicHomeFeed(
     onLoadMore: () -> Unit,
     onChipRetry: () -> Unit,
     onChipLoadMore: () -> Unit,
+    onShelfEnd: (MusicSection) -> Unit = {},
 ) {
     val downloaded = uiState.downloadedTrackIds
 
@@ -74,7 +76,7 @@ fun LazyListScope.musicHomeFeed(
     ) = onCollectionMenu(collection.toCollectionActionItem(isAlbum))
 
     if (uiState.homeChips.isNotEmpty()) {
-        item(key = "home_chips") {
+        item(key = "home_chips", contentType = MusicShelfContentType.Chips) {
             MusicHomeChipRow(
                 chips = uiState.homeChips,
                 selectedChipTitle = uiState.homeChipPage?.chip?.title,
@@ -84,14 +86,40 @@ fun LazyListScope.musicHomeFeed(
     }
 
     uiState.homeChipPage?.let { page ->
-        musicHomeChipPage(page, downloaded, onSongClick, onAlbumClick, onTrackMenu, ::trackCollectionMenu, onChipRetry, onChipLoadMore)
+        musicHomeChipPage(
+            page,
+            library,
+            downloaded,
+            onSongClick,
+            onAlbumClick,
+            onTrackMenu,
+            ::trackCollectionMenu,
+            onChipRetry,
+            onChipLoadMore,
+        )
         return
     }
 
     yourLibrary(library, onArtistClick)
 
+    uiState.accountHomeLead?.let { lead ->
+        musicAccountHomeFeed(
+            uiState,
+            lead,
+            ::shown,
+            onSongClick,
+            onAlbumClick,
+            onArtistClick,
+            onTrackMenu,
+            ::trackCollectionMenu,
+            onLoadMore,
+            onShelfEnd,
+        )
+        return
+    }
+
     if (shown(MusicHomeShelf.LISTEN_AGAIN) && uiState.listenAgain.isNotEmpty()) {
-        item(key = "listen_again") {
+        item(key = "listen_again", contentType = MusicShelfContentType.TrackCards) {
             MusicTrackCardShelf(
                 title = stringResource(R.string.section_listen_again),
                 tracks = uiState.listenAgain,
@@ -103,21 +131,13 @@ fun LazyListScope.musicHomeFeed(
         }
     }
 
-    if (shown(MusicHomeShelf.ON_REPEAT) && uiState.onRepeatTracks.isNotEmpty()) {
-        item(key = "on_repeat") {
-            BrainShelf(
-                title = stringResource(R.string.section_on_repeat),
-                tracks = uiState.onRepeatTracks,
-                playFrom = "on_repeat",
-                onSongClick = onSongClick,
-                onTrackMenu = onTrackMenu,
-            )
-        }
+    if (shown(MusicHomeShelf.ON_REPEAT)) {
+        brainShelf("on_repeat", { stringResource(R.string.section_on_repeat) }, uiState.onRepeatTracks, onSongClick, onTrackMenu)
     }
 
     val rotationBucket = uiState.rotationBucket
     if (shown(MusicHomeShelf.ROTATION) && uiState.rotationTracks.isNotEmpty() && rotationBucket != null) {
-        item(key = "rotation") {
+        item(key = "rotation", contentType = MusicShelfContentType.BrainTracks) {
             BrainShelf(
                 title = stringResource(rotationBucket.rotationTitleRes()),
                 tracks = uiState.rotationTracks,
@@ -129,7 +149,7 @@ fun LazyListScope.musicHomeFeed(
     }
 
     if (shown(MusicHomeShelf.SPEED_DIAL) && speedDialTracks.isNotEmpty()) {
-        item(key = "speed_dial") {
+        item(key = "speed_dial", contentType = MusicShelfContentType.SpeedDial) {
             SpeedDialSection(
                 speedDialTracks = speedDialTracks,
                 downloadedTrackIds = downloaded,
@@ -139,32 +159,16 @@ fun LazyListScope.musicHomeFeed(
         }
     }
 
-    if (shown(MusicHomeShelf.REDISCOVER) && uiState.rediscoverTracks.isNotEmpty()) {
-        item(key = "rediscover") {
-            BrainShelf(
-                title = stringResource(R.string.section_rediscover),
-                tracks = uiState.rediscoverTracks,
-                playFrom = "rediscover",
-                onSongClick = onSongClick,
-                onTrackMenu = onTrackMenu,
-            )
-        }
+    if (shown(MusicHomeShelf.REDISCOVER)) {
+        brainShelf("rediscover", { stringResource(R.string.section_rediscover) }, uiState.rediscoverTracks, onSongClick, onTrackMenu)
     }
 
-    if (shown(MusicHomeShelf.DEEP_CUTS) && uiState.deepCutTracks.isNotEmpty()) {
-        item(key = "deep_cuts") {
-            BrainShelf(
-                title = stringResource(R.string.section_deep_cuts),
-                tracks = uiState.deepCutTracks,
-                playFrom = "deep_cuts",
-                onSongClick = onSongClick,
-                onTrackMenu = onTrackMenu,
-            )
-        }
+    if (shown(MusicHomeShelf.DEEP_CUTS)) {
+        brainShelf("deep_cuts", { stringResource(R.string.section_deep_cuts) }, uiState.deepCutTracks, onSongClick, onTrackMenu)
     }
 
     if (shown(MusicHomeShelf.ARTISTS_FOR_YOU) && uiState.artistsForYou.isNotEmpty()) {
-        item(key = "artists_for_you") {
+        item(key = "artists_for_you", contentType = MusicShelfContentType.Artists) {
             MusicArtistShelf(
                 title = stringResource(R.string.section_artists_for_you),
                 artists = uiState.artistsForYou,
@@ -176,7 +180,7 @@ fun LazyListScope.musicHomeFeed(
         }
     }
 
-    lastFmDiscovery(library, downloaded, onSongClick, onTrackMenu)
+    similarDiscovery(library, downloaded, onSongClick, onTrackMenu)
 
     sectionOrder.filter { shown(MusicHomeShelf.of(it)) }.forEach { sectionType ->
         when (sectionType) {
@@ -254,7 +258,7 @@ fun LazyListScope.musicHomeFeed(
             }
 
             HomeSectionType.DYNAMIC_HOME -> {
-                dynamicHome(uiState, downloaded, onSongClick, onAlbumClick, onTrackMenu, ::trackCollectionMenu)
+                dynamicHome(uiState, downloaded, onSongClick, onAlbumClick, onTrackMenu, ::trackCollectionMenu, onArtistClick)
             }
 
             HomeSectionType.TOP_ALBUMS -> {
@@ -291,7 +295,7 @@ fun LazyListScope.musicHomeFeed(
 
             HomeSectionType.POPULAR_ARTISTS -> {
                 if (popularArtists.isNotEmpty()) {
-                    item(key = "popular_artists") {
+                    item(key = "popular_artists", contentType = MusicShelfContentType.Artists) {
                         MusicArtistShelf(
                             title = stringResource(R.string.section_popular_artists),
                             artists = popularArtists,
@@ -317,7 +321,7 @@ fun LazyListScope.musicHomeFeed(
 
             HomeSectionType.MOODS_AND_GENRES -> {
                 if (uiState.moodsAndGenres.isNotEmpty()) {
-                    item(key = "moods_and_genres") {
+                    item(key = "moods_and_genres", contentType = MusicShelfContentType.Moods) {
                         MusicMoodsShelf(
                             moods = uiState.moodsAndGenres,
                             onMoodClick = { onMoodsClick(it) },
@@ -330,7 +334,7 @@ fun LazyListScope.musicHomeFeed(
     }
 
     if (uiState.homeContinuation != null) {
-        item(key = "home_continuation") {
+        item(key = "home_continuation", contentType = MusicShelfContentType.Continuation) {
             LaunchedEffect(Unit) { onLoadMore() }
             if (uiState.isMoreLoading) FlowFeedProgress() else Box(modifier = Modifier.height(0.dp))
         }

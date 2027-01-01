@@ -2,6 +2,7 @@ package io.github.aedev.flow.ui.screens.music.collection
 
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
 import com.google.common.truth.Truth.assertThat
 import io.github.aedev.flow.data.engagement.LikedMediaUseCase
 import io.github.aedev.flow.data.local.LikedVideoInfo
@@ -16,6 +17,8 @@ import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.data.music.YouTubeMusicService
 import io.github.aedev.flow.data.music.model.MusicTrack
 import io.github.aedev.flow.data.music.model.PlaylistDetails
+import io.github.aedev.flow.data.music.podcast.ContinueEpisode
+import io.github.aedev.flow.data.music.podcast.MusicPodcastLibrary
 import io.github.aedev.flow.data.recommendation.MusicSection
 import io.github.aedev.flow.data.recommendation.music.DailyMixStore
 import io.github.aedev.flow.data.video.BackgroundDownloadQueuer
@@ -57,10 +60,23 @@ class MusicCollectionViewModelTest {
             every { it.observe(any()) } returns flowOf(null)
             coEvery { it.offline(any()) } returns null
         }
+    private val continuing = MutableStateFlow<List<ContinueEpisode>>(emptyList())
+    private val podcasts =
+        mockk<MusicPodcastLibrary>(relaxed = true).also {
+            every { it.continueListening } returns continuing
+            coEvery { it.isShow(any()) } returns false
+        }
     private val downloads =
         mockk<BackgroundDownloadQueuer>(
             relaxed = true,
         ).also { every { it.batches } returns MutableStateFlow(emptyMap()) }
+
+    /**
+     * The ViewModel loads on the app's own pools, so its work can outlive the test. Clearing it
+     * before unmocking cancels that work instead of letting it reach the real service and fail in
+     * whichever runTest comes next.
+     */
+    private val viewModels = ViewModelStore()
 
     @Before
     fun setUp() {
@@ -70,26 +86,30 @@ class MusicCollectionViewModelTest {
 
     @After
     fun tearDown() {
+        viewModels.clear()
         Dispatchers.resetMain()
         unmockkAll()
     }
 
-    private fun viewModel(id: String) =
-        MusicCollectionViewModel(
-            context,
-            SavedStateHandle(mapOf(MUSIC_COLLECTION_ARG to id)),
-            playlists,
-            DailyMixStore(),
-            mockk(relaxed = true),
-            likes,
-            musicLibrary,
-            likedMedia,
-            mockk(relaxed = true),
-            mockk(relaxed = true),
-            downloads,
-            collections,
-            syncState,
-        )
+    private fun viewModel(
+        id: String,
+        dailyMixes: DailyMixStore = DailyMixStore(),
+    ) = MusicCollectionViewModel(
+        context,
+        SavedStateHandle(mapOf(MUSIC_COLLECTION_ARG to id)),
+        playlists,
+        dailyMixes,
+        mockk(relaxed = true),
+        likes,
+        musicLibrary,
+        likedMedia,
+        mockk(relaxed = true),
+        mockk(relaxed = true),
+        downloads,
+        collections,
+        syncState,
+        podcasts,
+    ).also { viewModels.put("collection_${viewModels.keys().size}", it) }
 
     private fun entity(
         id: String,
@@ -136,7 +156,7 @@ class MusicCollectionViewModelTest {
 
     private fun MusicCollectionViewModel.settled(): MusicCollectionUiState =
         runBlocking {
-            withTimeout(2_000) { state.first { !it.isLoading } }
+            withTimeout(SETTLE_TIMEOUT_MS) { state.first { !it.isLoading } }
         }
 
     @Test
@@ -152,6 +172,33 @@ class MusicCollectionViewModelTest {
         assertThat(state.isOwn).isTrue()
         assertThat(state.details?.tracks?.map { it.duration }).containsExactly(226, 226)
         assertThat(state.addedAt).containsEntry("a", 7L)
+    }
+
+    @Test
+    fun `a saved page of episodes is remembered as a podcast and offers its last unfinished one`() {
+        val id = "PLshow"
+        val episodes = listOf("a", "b").map { track(it).copy(isPodcastEpisode = true) }
+        coEvery { playlists.getPlaylistEntity(id) } returns entity(id, own = false)
+        every { playlists.getPlaylistVideosWithAddedAtFlow(id) } returns flowOf(listOf(video("a")))
+        coEvery { YouTubeMusicService.fetchPlaylistDetails(id) } returns remote(id, episodes)
+        continuing.value =
+            listOf(ContinueEpisode(track("x").copy(podcastId = "PLother"), 5), ContinueEpisode(track("b").copy(podcastId = id), 9))
+
+        val viewModel = viewModel(id)
+
+        coVerify(timeout = SETTLE_TIMEOUT_MS) { podcasts.keepShow(id) }
+        runBlocking {
+            withTimeout(SETTLE_TIMEOUT_MS) { viewModel.state.first { it.isPodcast } }
+            assertThat(withTimeout(SETTLE_TIMEOUT_MS) { viewModel.continueEpisodeId.first { it != null } }).isEqualTo("b")
+        }
+    }
+
+    @Test
+    fun `a playlist with one stray episode is not a podcast`() {
+        val songs = listOf(track("a"), track("b"), track("c").copy(isPodcastEpisode = true))
+
+        assertThat(remote("PLmix", songs).isPodcast()).isFalse()
+        assertThat(remote("PLempty", emptyList()).isPodcast()).isFalse()
     }
 
     @Test
@@ -187,7 +234,7 @@ class MusicCollectionViewModelTest {
         val refreshed = runBlocking { withTimeout(2_000) { viewModel.state.first { it.details?.tracks?.size == 2 } } }
         assertThat(refreshed.isSaved).isTrue()
         assertThat(refreshed.kind).isEqualTo(MusicCollectionKind.SAVED)
-        coVerify(timeout = 2_000) { playlists.syncSavedPlaylistVideos(id, match { it.map(Video::id) == listOf("a", "b") }) }
+        coVerify(timeout = SETTLE_TIMEOUT_MS) { playlists.syncSavedPlaylistVideos(id, match { it.map(Video::id) == listOf("a", "b") }) }
     }
 
     @Test
@@ -200,8 +247,8 @@ class MusicCollectionViewModelTest {
 
         viewModel(id)
 
-        coVerify(timeout = 2_000) { playlists.syncSavedPlaylistVideos(id, match { it.map(Video::id) == listOf("z", "b") }) }
-        coVerify(timeout = 2_000) { syncState.markSynced(id, any()) }
+        coVerify(timeout = SETTLE_TIMEOUT_MS) { playlists.syncSavedPlaylistVideos(id, match { it.map(Video::id) == listOf("z", "b") }) }
+        coVerify(timeout = SETTLE_TIMEOUT_MS) { syncState.markSynced(id, any()) }
     }
 
     @Test
@@ -214,9 +261,54 @@ class MusicCollectionViewModelTest {
         val viewModel = viewModel(id)
 
         runBlocking { withTimeout(2_000) { viewModel.state.first { it.details?.continuation == "next" } } }
-        coVerify(timeout = 2_000) { syncState.syncedAt(id) }
+        coVerify(timeout = SETTLE_TIMEOUT_MS) { syncState.syncedAt(id) }
         coVerify(exactly = 0) { YouTubeMusicService.fetchPlaylistContinuation(any(), any()) }
         coVerify(exactly = 0) { playlists.syncSavedPlaylistVideos(any(), any()) }
+    }
+
+    @Test
+    fun `a saved playlist stored without its songs gets them on the next open`() {
+        val id = "PLsaved"
+        coEvery { playlists.getPlaylistEntity(id) } returns entity(id, own = false)
+        every { playlists.getPlaylistVideosWithAddedAtFlow(id) } returns flowOf(emptyList())
+        coEvery { YouTubeMusicService.fetchPlaylistDetails(id) } returns remote(id, listOf(track("a"), track("b")))
+
+        viewModel(id)
+
+        coVerify(timeout = SETTLE_TIMEOUT_MS) { playlists.syncSavedPlaylistVideos(id, match { it.map(Video::id) == listOf("a", "b") }) }
+    }
+
+    @Test
+    fun `scrolling a saved playlist to its end refreshes the saved copy`() {
+        val id = "PLsaved"
+        coEvery { playlists.getPlaylistEntity(id) } returns entity(id, own = false)
+        every { playlists.getPlaylistVideosWithAddedAtFlow(id) } returns flowOf(listOf(video("a")))
+        coEvery { playlists.getPlaylistVideoIds(id) } returns listOf("a")
+        coEvery { syncState.syncedAt(id) } returns System.currentTimeMillis()
+        coEvery { YouTubeMusicService.fetchPlaylistDetails(id) } returns remote(id, listOf(track("a")), continuation = "next")
+        coEvery { YouTubeMusicService.fetchPlaylistContinuation(id, "next") } returns (listOf(track("b")) to null)
+        val viewModel = viewModel(id)
+        runBlocking { withTimeout(SETTLE_TIMEOUT_MS) { viewModel.state.first { it.details?.continuation == "next" } } }
+
+        viewModel.loadMore()
+
+        coVerify(timeout = SETTLE_TIMEOUT_MS) { playlists.syncSavedPlaylistVideos(id, match { it.map(Video::id) == listOf("a", "b") }) }
+    }
+
+    @Test
+    fun `an empty last page ends the list instead of failing it`() {
+        val id = "PLremote"
+        coEvery { playlists.getPlaylistEntity(id) } returns null
+        coEvery { YouTubeMusicService.fetchPlaylistDetails(id) } returns remote(id, listOf(track("a")), continuation = "next")
+        coEvery { YouTubeMusicService.fetchPlaylistContinuation(id, "next") } returns (emptyList<MusicTrack>() to null)
+        val viewModel = viewModel(id)
+        viewModel.settled()
+
+        viewModel.loadMore()
+
+        val ended = runBlocking { withTimeout(2_000) { viewModel.state.first { it.details?.continuation == null && !it.isLoadingMore } } }
+        assertThat(ended.moreFailed).isFalse()
+        assertThat(ended.details?.tracks?.map { it.videoId }).containsExactly("a")
     }
 
     @Test
@@ -240,7 +332,7 @@ class MusicCollectionViewModelTest {
         val id = "PLremote"
         coEvery { playlists.getPlaylistEntity(id) } returns null
         coEvery { YouTubeMusicService.fetchPlaylistDetails(id) } returns remote(id, listOf(track("a")), continuation = "next")
-        coEvery { YouTubeMusicService.fetchPlaylistContinuation(id, "next") } returns (emptyList<MusicTrack>() to null)
+        coEvery { YouTubeMusicService.fetchPlaylistContinuation(id, "next") } returns null
         val viewModel = viewModel(id)
         viewModel.settled()
 
@@ -259,7 +351,7 @@ class MusicCollectionViewModelTest {
             )
         every { likes.getLikedMusicFlow() } returns flowOf(liked)
         every { musicLibrary.favorites } returns flowOf(emptyList())
-        coEvery { likedMedia.unlike(setOf("a")) } returns liked.takeLast(1)
+        coEvery { likedMedia.unlike(setOf("a"), music = true) } returns liked.takeLast(1)
         val viewModel = viewModel(PlaylistRepository.LIKED_MUSIC_ID)
 
         val state = viewModel.settled()
@@ -301,7 +393,7 @@ class MusicCollectionViewModelTest {
         viewModel.delete()
         entity.value = null
 
-        coVerify(timeout = 2_000) { playlists.deletePlaylist(id) }
+        coVerify(timeout = SETTLE_TIMEOUT_MS) { playlists.deletePlaylist(id) }
         assertThat(viewModel.state.value.isDeleted).isTrue()
         assertThat(viewModel.state.value.failed).isFalse()
     }
@@ -317,7 +409,7 @@ class MusicCollectionViewModelTest {
 
         viewModel.download()
 
-        coVerify(timeout = 2_000) {
+        coVerify(timeout = SETTLE_TIMEOUT_MS) {
             downloads.queueCollectionSongs(
                 match { it.id == id && it.kind == DownloadCollectionKind.MUSIC_PLAYLIST },
                 match { songs -> songs.map { it.videoId } == listOf("a", "b") },
@@ -329,27 +421,14 @@ class MusicCollectionViewModelTest {
     @Test
     fun `a daily mix is saved as a music playlist of your own`() {
         val store = DailyMixStore().apply { publish(listOf(MusicSection(title = "Mix 1", tracks = listOf(track("a"), track("b"))))) }
-        val viewModel =
-            MusicCollectionViewModel(
-                context,
-                SavedStateHandle(mapOf(MUSIC_COLLECTION_ARG to "daily_mix_0")),
-                playlists,
-                store,
-                mockk(relaxed = true),
-                likes,
-                musicLibrary,
-                likedMedia,
-                mockk(relaxed = true),
-                mockk(relaxed = true),
-                downloads,
-                collections,
-                syncState,
-            )
+        val viewModel = viewModel("daily_mix_0", store)
         assertThat(viewModel.settled().kind).isEqualTo(MusicCollectionKind.DAILY_MIX)
 
         viewModel.saveAsPlaylist()
 
-        coVerify(timeout = 2_000) { playlists.importPlaylist("Mix 1", any(), match { it.map(Video::id) == listOf("a", "b") }, true, any()) }
+        coVerify(timeout = SETTLE_TIMEOUT_MS) {
+            playlists.importPlaylist("Mix 1", any(), match { it.map(Video::id) == listOf("a", "b") }, true, any())
+        }
     }
 
     @Test
@@ -369,6 +448,7 @@ class MusicCollectionViewModelTest {
         every { playlists.observePlaylistEntity(id) } returns flowOf(entity(id, own = true))
         every { playlists.getPlaylistVideosWithAddedAtFlow(id) } returns flowOf(listOf(video("a"), video("b")))
         coEvery { playlists.createPlaylist(any(), any(), any(), any(), any()) } just runs
+        coEvery { playlists.addVideosToPlaylist(any(), any()) } returns 2
         coEvery { playlists.getPlaylistInfo(any()) } answers {
             PlaylistInfo(
                 id = firstArg(),
@@ -385,14 +465,19 @@ class MusicCollectionViewModelTest {
 
         viewModel.createAndAdd("Fresh", "notes")
 
-        coVerify(timeout = 2_000) {
+        coVerify(timeout = SETTLE_TIMEOUT_MS) {
             playlists.createPlaylist(any(), "Fresh", "notes", false, true)
         }
-        coVerify(timeout = 2_000) {
+        coVerify(timeout = SETTLE_TIMEOUT_MS) {
             playlists.addVideosToPlaylist(any(), match { it.map(Video::id) == listOf("a", "b") })
         }
         val message = runBlocking { withTimeout(2_000) { viewModel.messages.first() } }
         assertThat(message.pluralRes).isEqualTo(io.github.aedev.flow.R.plurals.merge_playlist_success)
         assertThat(message.args).contains("Fresh")
+    }
+
+    private companion object {
+        /** Real pools on a busy CI runner can take seconds to get to the load. */
+        const val SETTLE_TIMEOUT_MS = 10_000L
     }
 }

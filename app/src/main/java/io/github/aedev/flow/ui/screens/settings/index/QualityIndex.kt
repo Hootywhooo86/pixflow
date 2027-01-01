@@ -15,9 +15,11 @@ internal object QualityIndex {
         section: Int,
         keywords: Int = R.string.settings_keywords_quality,
         revealVia: String? = null,
+        summary: Int? = null,
     ) = SettingEntry(
         key = "quality.$key",
         title = title,
+        summary = summary,
         tab = tab,
         section = section,
         keywords = keywords,
@@ -28,6 +30,48 @@ internal object QualityIndex {
     val videoWifi = entry("video.wifi", R.string.settings_quality_wifi, SettingsTabs.QUALITY_VIDEO, R.string.settings_quality_tab_video)
     val videoMobile =
         entry("video.mobile", R.string.settings_quality_mobile, SettingsTabs.QUALITY_VIDEO, R.string.settings_quality_tab_video)
+    val meteredWifi =
+        entry(
+            "video.metered_wifi",
+            R.string.settings_quality_metered_wifi,
+            SettingsTabs.QUALITY_VIDEO,
+            R.string.settings_quality_tab_video,
+            summary = R.string.settings_quality_metered_wifi_summary,
+        )
+    val rememberVideo =
+        entry(
+            "video.remember",
+            R.string.settings_quality_remember,
+            SettingsTabs.QUALITY_VIDEO,
+            R.string.settings_quality_tab_video,
+            summary = R.string.settings_quality_remember_summary,
+        )
+    val lowerWhenSmall =
+        entry(
+            "video.lower_when_small",
+            R.string.settings_quality_lower_when_small,
+            SettingsTabs.QUALITY_VIDEO,
+            R.string.settings_quality_tab_video,
+            summary = R.string.settings_quality_lower_when_small_summary,
+        )
+    val limitFrameRate =
+        entry(
+            "video.limit_30fps",
+            R.string.settings_quality_limit_frame_rate,
+            SettingsTabs.QUALITY_VIDEO,
+            R.string.settings_quality_tab_video,
+            summary = R.string.settings_quality_limit_frame_rate_summary,
+        )
+    val sizes =
+        entry(
+            "video.sizes",
+            R.string.settings_quality_sizes,
+            SettingsTabs.QUALITY_VIDEO,
+            R.string.settings_quality_tab_video,
+            summary = R.string.settings_quality_sizes_summary,
+        )
+    val audio =
+        entry("video.audio", R.string.settings_quality_video_audio, SettingsTabs.QUALITY_VIDEO, R.string.settings_quality_tab_video)
     val codec =
         entry(
             "video.codec",
@@ -44,6 +88,16 @@ internal object QualityIndex {
             R.string.settings_quality_tab_video,
             keywords = R.string.settings_keywords_codec,
             revealVia = "quality.video.codec",
+        )
+    val softwareAv1 =
+        entry(
+            "video.software_av1",
+            R.string.settings_quality_software_av1,
+            SettingsTabs.QUALITY_VIDEO,
+            R.string.settings_quality_tab_video,
+            keywords = R.string.settings_keywords_codec,
+            revealVia = "quality.video.codec",
+            summary = R.string.settings_quality_software_av1_summary,
         )
     val shortsWifi = entry("shorts.wifi", R.string.settings_quality_wifi, SettingsTabs.QUALITY_SHORTS, R.string.settings_quality_tab_shorts)
     val shortsMobile =
@@ -66,5 +120,23 @@ internal object QualityIndex {
         )
     val music = entry("music", R.string.music_quality_header, SettingsTabs.QUALITY_MUSIC, R.string.settings_quality_tab_music)
 
-    val all = listOf(videoWifi, videoMobile, codec, fallbackCodec, thumbnailsWifi, thumbnailsMobile, shortsWifi, shortsMobile, music)
+    val all =
+        listOf(
+            videoWifi,
+            videoMobile,
+            meteredWifi,
+            rememberVideo,
+            lowerWhenSmall,
+            limitFrameRate,
+            sizes,
+            audio,
+            codec,
+            fallbackCodec,
+            softwareAv1,
+            thumbnailsWifi,
+            thumbnailsMobile,
+            shortsWifi,
+            shortsMobile,
+            music,
+        )
 }

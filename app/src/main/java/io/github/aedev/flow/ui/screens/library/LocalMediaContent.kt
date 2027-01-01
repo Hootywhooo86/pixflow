@@ -14,8 +14,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.localmedia.LocalMediaItem
+import io.github.aedev.flow.ui.OnTabReselected
 import io.github.aedev.flow.ui.components.layout.flowBottomContentPadding
 import io.github.aedev.flow.ui.components.library.LibrarySelection
 import io.github.aedev.flow.ui.components.library.libraryGridLayoutFor
@@ -78,9 +81,15 @@ internal fun LocalMediaContent(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     banner: (@Composable () -> Unit)? = null,
+    scrollToTopRoute: String? = null,
 ) {
     val isVideos = state.selection.kind == MediaKind.Videos
     val filters = state.selection.filters
+    val listState = rememberLazyGridState()
+    val openId = state.openFolder?.id
+    val openState = remember(openId) { LazyGridState() }
+    val gridState = if (openId == null) listState else openState
+    if (scrollToTopRoute != null) OnTabReselected(scrollToTopRoute) { gridState.animateScrollToItem(0) }
     FlowPullToRefreshBox(
         isRefreshing = isRefreshing,
         onRefresh = onRefresh,
@@ -95,6 +104,7 @@ internal fun LocalMediaContent(
                 remember(state.items.size, grid, asGrid) { if (asGrid) grid.partialRows(state.items.size) else emptySet() }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(if (showFolders) 1 else columns),
+                state = gridState,
                 contentPadding = PaddingValues(start = gridPadding, end = gridPadding, bottom = flowBottomContentPadding()),
                 horizontalArrangement = Arrangement.spacedBy(grid.spacing),
                 modifier = Modifier.fillMaxSize(),
@@ -120,7 +130,7 @@ internal fun LocalMediaContent(
                                     },
                             ),
                         ) {
-                            LocalFolderRow(folder, index, state.folders.size, isVideos, selected = false) {
+                            LocalFolderRow(folder, index, state.folders.size, isVideos, selected = false, view = state.selection.view) {
                                 actions.onOpenFolder(folder.id)
                             }
                         }
@@ -181,6 +191,7 @@ internal fun LocalMediaContent(
                             LocalMediaRow(
                                 item = item,
                                 isNew = isNew,
+                                favourite = item.mediaId in state.settings.favouriteIds,
                                 selectionMode = selection.active,
                                 selected = item.mediaId in selection.ids,
                                 onClick = onClick,

@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.aedev.flow.data.contentfilter.aislist.AiListRepository
-import io.github.aedev.flow.data.contentfilter.aislist.AiVerdict
 import io.github.aedev.flow.data.local.CachedHomeVideo
 import io.github.aedev.flow.data.local.HomeFeedCacheFilters
 import io.github.aedev.flow.data.local.HomeFeedCacheRepository
@@ -12,6 +11,7 @@ import io.github.aedev.flow.data.local.LikedVideosRepository
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.local.PlaylistRepository
 import io.github.aedev.flow.data.local.SubscriptionRepository
+import io.github.aedev.flow.data.local.VideoHistoryEntry
 import io.github.aedev.flow.data.local.ViewHistory
 import io.github.aedev.flow.data.model.ShortVideo
 import io.github.aedev.flow.data.model.Video
@@ -29,6 +29,7 @@ import io.github.aedev.flow.data.shorts.feed.ShortsFeedLane
 import io.github.aedev.flow.data.shorts.feed.ShortsFeedPager
 import io.github.aedev.flow.data.shorts.feed.ShortsFeedProfile
 import io.github.aedev.flow.data.shorts.feed.ShortsLaneItem
+import io.github.aedev.flow.data.shorts.log.ShortsReelLog
 import io.github.aedev.flow.utils.PerformanceDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -39,6 +40,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
+
+internal fun VideoHistoryEntry.toShortsSeed() =
+    ShortsSeedInput(videoId, channelId, ShortsSeedSource.WATCHED, timestamp, progressPercentage.toDouble(), lengthMs = duration)
 
 /**
  * The algorithmic reel feed. One [ShortsFeedPager] lives as long as it is fresh, so reopening the
@@ -58,10 +62,12 @@ class ShortsFeedRepository
         private val playerPreferences: PlayerPreferences,
         private val homeFeedCache: HomeFeedCacheRepository,
         private val aiList: AiListRepository,
+        private val reelLog: ShortsReelLog,
     ) {
         private val lock = Mutex()
         private var pager: ShortsFeedPager? = null
         private var openedAtMillis = 0L
+        private var openedForAccount: String? = null
         private val scope = CoroutineScope(SupervisorJob() + PerformanceDispatcher.diskIO)
 
         val isExhausted: Boolean
@@ -72,12 +78,24 @@ class ShortsFeedRepository
             withContext(PerformanceDispatcher.networkIO) {
                 FlowNeuroEngine.initialize(context)
                 lock.withLock {
+                    val account = sources.accountShortsKey()
+                    if (account != openedForAccount) {
+                        pager = null
+                        openedForAccount = account
+                    }
                     val existing = pager
                     if (seedVideoId == null && existing != null && System.currentTimeMillis() - openedAtMillis < FEED_TTL_MS) {
                         val page = existing.nextPage()
                         if (page.isNotEmpty()) return@withLock page
                     }
-                    val fresh = ShortsFeedPager(sources, engine, feedContext)
+                    val fresh =
+                        ShortsFeedPager(
+                            sources = sources,
+                            engine = engine,
+                            context = feedContext,
+                            roundScope = CoroutineScope(scope.coroutineContext + PerformanceDispatcher.networkIO),
+                            onServed = reelLog::served,
+                        )
                     fresh.restoreReserve(loadReserve())
                     pager = fresh
                     openedAtMillis = System.currentTimeMillis()
@@ -100,6 +118,12 @@ class ShortsFeedRepository
         fun noteDwell(short: ShortVideo) {
             pager?.noteDwell(short)
         }
+
+        /** The viewer left [reelId]; returns the reels of a related chain that this skip has ended. */
+        fun noteLeft(
+            reelId: String,
+            skipped: Boolean,
+        ): Set<String> = pager?.noteLeft(reelId, skipped).orEmpty()
 
         suspend fun recordShown(videoId: String) {
             if (videoId.isBlank()) return
@@ -131,7 +155,7 @@ class ShortsFeedRepository
             channelName: String,
         ): Boolean {
             if (channelId.isNotBlank() && channelId in excludedChannelIds()) return true
-            if (aiList.currentMatcher().verdict(channelId, null) == AiVerdict.BLOCK) return true
+            if (aiList.currentMatcher().blocksChannel(channelId, channelName)) return true
             return blockedTextMatcher()(title, channelName)
         }
 
@@ -202,6 +226,7 @@ class ShortsFeedRepository
                     return ShortsFeedProfile(
                         subscribedChannelIds = subscriptionRepository.getAllSubscriptionIds(),
                         isColdStart = interactions < COLD_START_INTERACTIONS,
+                        evenLanes = reelLog.isRecording(),
                     )
                 }
 
@@ -214,45 +239,30 @@ class ShortsFeedRepository
                         suppressedIds = brain?.suppressedVideoIds?.keys.orEmpty(),
                         excludedChannelIds = excludedChannelIds(),
                         isBlockedText = blockedTextMatcher(),
-                        isAiBlocked = { channelId -> aiMatcher.verdict(channelId, null) == AiVerdict.BLOCK },
+                        isAiBlocked = aiMatcher::blocksChannel,
                     )
                 }
 
                 override suspend fun seedInputs(): List<ShortsSeedInput> {
-                    val history = runCatching { viewHistory.getVideoHistoryFlow().first() }.getOrDefault(emptyList()).filter { it.isShort }
-                    val reelIds = history.mapTo(HashSet()) { it.videoId }
-                    val liked =
-                        runCatching { likedVideosRepository.getLikedVideosFlow().first() }
+                    val likedVideos = runCatching { likedVideosRepository.getLikedVideosFlow().first() }.getOrDefault(emptyList())
+                    val likedShorts =
+                        runCatching { viewHistory.getShortEntries(likedVideos.map { it.videoId }) }
                             .getOrDefault(emptyList())
-                            .filter { it.videoId in reelIds }
-                            .map {
-                                ShortsSeedInput(
-                                    it.videoId,
-                                    history
-                                        .first { h ->
-                                            h.videoId == it.videoId
-                                        }.channelId,
-                                    ShortsSeedSource.LIKED,
-                                    it.likedAt,
-                                )
+                            .associateBy { it.videoId }
+                    val liked =
+                        likedVideos.mapNotNull { video ->
+                            likedShorts[video.videoId]?.let { row ->
+                                ShortsSeedInput(video.videoId, row.channelId, ShortsSeedSource.LIKED, video.likedAt)
                             }
+                        }
                     val saved =
                         runCatching { playlistRepository.getSavedShortsFlow().first() }
                             .getOrDefault(emptyList())
                             .map { ShortsSeedInput(it.id, it.channelId, ShortsSeedSource.SAVED, it.timestamp) }
                     val watched =
-                        history
-                            .sortedByDescending { it.timestamp }
-                            .take(SEED_HISTORY_MAX)
-                            .map {
-                                ShortsSeedInput(
-                                    it.videoId,
-                                    it.channelId,
-                                    ShortsSeedSource.WATCHED,
-                                    it.timestamp,
-                                    it.progressPercentage.toDouble(),
-                                )
-                            }
+                        runCatching { viewHistory.getRecentShorts(SEED_HISTORY_MAX) }
+                            .getOrDefault(emptyList())
+                            .map { it.toShortsSeed() }
                     return liked.take(SEED_SOURCE_MAX) + saved.take(SEED_SOURCE_MAX) + watched
                 }
             }

@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,14 +37,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.local.ThumbnailQuality
+import io.github.aedev.flow.innertube.pages.reel.reelPosterUrl
 import io.github.aedev.flow.ui.components.shared.LocalThumbnailQuality
 import io.github.aedev.flow.ui.components.shared.VideoThumbnailImage
 import io.github.aedev.flow.ui.pixel.CircleShape
+import io.github.aedev.flow.ui.pixel.FilledIconButton
 import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.ui.theme.PlayerScrim
 import io.github.aedev.flow.ui.theme.PlayerScrimContent
 import io.github.aedev.flow.ui.theme.PlayerScrimImmersiveBackdrop
 import io.github.aedev.flow.ui.theme.PlayerScrimPanel
+import io.github.aedev.flow.utils.ThumbnailUrlResolver
 import kotlinx.coroutines.delay
 
 private const val LIKE_BURST_MS = 800L
@@ -62,6 +67,9 @@ internal object ShortsOverlayDefaults {
     val PauseIndicatorSize = 72.dp
     val PauseIndicatorIconSize = 40.dp
     val LikeBurstSize = 120.dp
+
+    /** Room left between captions and the title and channel rows under them. */
+    val CaptionsGap = 8.dp
 }
 
 /** The reel's poster, shown until its first frame and never while it is buffering mid-play. */
@@ -85,7 +93,7 @@ internal fun ShortsReelPoster(
         ) {
             VideoThumbnailImage(
                 videoId = videoId,
-                model = thumbnailUrl,
+                model = thumbnailUrl.takeIf(ThumbnailUrlResolver::isPortraitReelPoster) ?: reelPosterUrl(videoId),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
@@ -169,6 +177,39 @@ internal fun ShortsPauseIndicator(
                     modifier = Modifier.size(ShortsOverlayDefaults.PauseIndicatorIconSize),
                 )
             }
+        }
+    }
+}
+
+/** Plays a Short that stopped at its end again; it stays until tapped, in the pause symbol's place. */
+@Composable
+internal fun ShortsReplayButton(
+    visible: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter =
+            scaleIn(MaterialTheme.motionScheme.fastSpatialSpec(), initialScale = PAUSE_INDICATOR_SCALE_IN) +
+                fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+        modifier = modifier,
+    ) {
+        FilledIconButton(
+            onClick = onClick,
+            colors =
+                IconButtonDefaults.filledIconButtonColors(
+                    containerColor = PlayerScrimImmersiveBackdrop,
+                    contentColor = PlayerScrimContent,
+                ),
+            modifier = Modifier.size(ShortsOverlayDefaults.PauseIndicatorSize),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Replay,
+                contentDescription = stringResource(R.string.player_replay),
+                modifier = Modifier.size(ShortsOverlayDefaults.PauseIndicatorIconSize),
+            )
         }
     }
 }

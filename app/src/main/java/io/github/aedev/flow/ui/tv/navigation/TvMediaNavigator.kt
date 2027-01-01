@@ -41,6 +41,10 @@ internal class TvMediaNavigator(
                 playVideo(link.id)
             }
 
+            is YouTubeLink.VideoList -> {
+                playVideo(link.ids.first())
+            }
+
             is YouTubeLink.Playlist -> {
                 if (link.isMusic) {
                     openMusicPlaylist(
@@ -67,7 +71,7 @@ internal class TvMediaNavigator(
                 openChannel(link.url)
             }
 
-            is YouTubeLink.Search -> {
+            is YouTubeLink.Search, is YouTubeLink.Post -> {
                 return false
             }
         }

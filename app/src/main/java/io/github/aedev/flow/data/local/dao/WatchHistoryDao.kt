@@ -23,6 +23,9 @@ interface WatchHistoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(entries: List<WatchHistoryEntity>)
 
+    @Query("SELECT MIN(timestamp) FROM watch_history")
+    suspend fun oldestTimestamp(): Long?
+
     @Query("DELETE FROM watch_history WHERE videoId = :videoId")
     suspend fun deleteEntry(videoId: String)
 
@@ -67,7 +70,7 @@ interface WatchHistoryDao {
     /** [getHistoryPage] with only what watched and progress checks read. */
     @Query(
         """
-        SELECT videoId, position, duration, timestamp, isMusic, isLocal FROM watch_history
+        SELECT videoId, position, duration, timestamp, isMusic, isLocal, isShort FROM watch_history
         WHERE (:isMusic < 0 OR isMusic = :isMusic)
         AND (:isLocal < 0 OR isLocal = :isLocal)
         AND (timestamp < :beforeTimestamp OR (timestamp = :beforeTimestamp AND videoId > :afterVideoId))
@@ -83,6 +86,93 @@ interface WatchHistoryDao {
         limit: Int,
     ): List<WatchProgress>
 
+    /**
+     * One page of the History screen's list, in newest-first order after [timestamp] and [videoId]
+     * ([inclusive] keeps that row). [isMusic] and [isShort] take 0, 1 or [ANY]; [pattern] is a LIKE
+     * pattern escaped with a backslash, or empty for no search. [unfinished] applies
+     * [io.github.aedev.flow.data.local.UnfinishedBounds], the Continue watching rule.
+     */
+    @Query(
+        """
+        SELECT * FROM watch_history
+        WHERE (:isMusic < 0 OR isMusic = :isMusic)
+        AND (:isShort < 0 OR isShort = :isShort)
+        AND isLocal = :isLocal
+        AND timestamp >= :fromTimestamp AND timestamp < :toTimestamp
+        AND (:pattern = '' OR title LIKE :pattern ESCAPE '\' OR channelName LIKE :pattern ESCAPE '\')
+        AND (NOT :unfinished OR (isShort = 0 AND duration > 0 AND position * 100 >= duration * :startedPercent
+            AND CASE WHEN :hideWatched
+                THEN NOT (position * 100 >= duration * :finishedPercent AND duration - position <= :finishedRemainingMs)
+                ELSE position * 100 <= duration * :finishedPercent END))
+        AND (timestamp < :timestamp OR (timestamp = :timestamp AND (videoId > :videoId OR (:inclusive AND videoId = :videoId))))
+        ORDER BY timestamp DESC, videoId ASC
+        LIMIT :limit
+    """,
+    )
+    suspend fun getHistoryListOlder(
+        isMusic: Int,
+        isShort: Int,
+        isLocal: Int,
+        fromTimestamp: Long,
+        toTimestamp: Long,
+        pattern: String,
+        unfinished: Boolean,
+        startedPercent: Float,
+        hideWatched: Boolean,
+        finishedPercent: Float,
+        finishedRemainingMs: Long,
+        timestamp: Long,
+        videoId: String,
+        inclusive: Boolean,
+        limit: Int,
+    ): List<WatchHistoryEntity>
+
+    /** [getHistoryListOlder] the other way: the rows before that point in newest-first order, nearest first. */
+    @Query(
+        """
+        SELECT * FROM watch_history
+        WHERE (:isMusic < 0 OR isMusic = :isMusic)
+        AND (:isShort < 0 OR isShort = :isShort)
+        AND isLocal = :isLocal
+        AND timestamp >= :fromTimestamp AND timestamp < :toTimestamp
+        AND (:pattern = '' OR title LIKE :pattern ESCAPE '\' OR channelName LIKE :pattern ESCAPE '\')
+        AND (NOT :unfinished OR (isShort = 0 AND duration > 0 AND position * 100 >= duration * :startedPercent
+            AND CASE WHEN :hideWatched
+                THEN NOT (position * 100 >= duration * :finishedPercent AND duration - position <= :finishedRemainingMs)
+                ELSE position * 100 <= duration * :finishedPercent END))
+        AND (timestamp > :timestamp OR (timestamp = :timestamp AND (videoId < :videoId OR (:inclusive AND videoId = :videoId))))
+        ORDER BY timestamp ASC, videoId DESC
+        LIMIT :limit
+    """,
+    )
+    suspend fun getHistoryListNewer(
+        isMusic: Int,
+        isShort: Int,
+        isLocal: Int,
+        fromTimestamp: Long,
+        toTimestamp: Long,
+        pattern: String,
+        unfinished: Boolean,
+        startedPercent: Float,
+        hideWatched: Boolean,
+        finishedPercent: Float,
+        finishedRemainingMs: Long,
+        timestamp: Long,
+        videoId: String,
+        inclusive: Boolean,
+        limit: Int,
+    ): List<WatchHistoryEntity>
+
+    /** Every year, in the device's time zone, that has a history row, newest first. */
+    @Query(
+        "SELECT DISTINCT CAST(strftime('%Y', timestamp / 1000, 'unixepoch', 'localtime') AS INTEGER) AS year " +
+            "FROM watch_history ORDER BY year DESC",
+    )
+    fun observeHistoryYears(): Flow<List<Int>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM watch_history WHERE isShort = 1)")
+    fun observeHasShorts(): Flow<Boolean>
+
     @Query(
         "SELECT * FROM watch_history WHERE isMusic = 0 AND isLocal = 0 AND (:includeShorts OR isShort = 0) " +
             "ORDER BY timestamp DESC LIMIT :limit",
@@ -91,6 +181,24 @@ interface WatchHistoryDao {
         limit: Int,
         includeShorts: Boolean,
     ): List<WatchHistoryEntity>
+
+    @Query(
+        "SELECT * FROM watch_history WHERE isMusic = 0 AND isLocal = 0 AND isShort = 0 AND duration > 0 " +
+            "ORDER BY timestamp DESC LIMIT :limit",
+    )
+    suspend fun getRecentTimedVideoHistory(limit: Int): List<WatchHistoryEntity>
+
+    @Query(
+        "SELECT * FROM watch_history WHERE isMusic = 0 AND isLocal = 0 AND isShort = 1 " +
+            "ORDER BY timestamp DESC, videoId ASC LIMIT :limit",
+    )
+    suspend fun getRecentShorts(limit: Int): List<WatchHistoryEntity>
+
+    @Query("SELECT * FROM watch_history WHERE isMusic = 0 AND isLocal = 0 AND isShort = 1 AND videoId IN (:videoIds)")
+    suspend fun getShortEntries(videoIds: List<String>): List<WatchHistoryEntity>
+
+    @Query("SELECT videoId, position, duration, timestamp, isMusic, isLocal, isShort FROM watch_history WHERE timestamp >= :sinceMs")
+    suspend fun getProgressSince(sinceMs: Long): List<WatchProgress>
 
     @Query("SELECT * FROM watch_history WHERE videoId = :videoId")
     fun getEntry(videoId: String): Flow<WatchHistoryEntity?>
@@ -157,17 +265,51 @@ interface WatchHistoryDao {
 
     /** Every Short with progress; which of them count as watched is [WatchedThreshold.isWatched]'s call. */
     @Query(
-        "SELECT videoId, position, duration, timestamp, isMusic, isLocal FROM watch_history " +
+        "SELECT videoId, position, duration, timestamp, isMusic, isLocal, isShort FROM watch_history " +
             "WHERE isMusic = 0 AND isLocal = 0 AND isShort = 1 AND position > 0 AND duration > 0",
     )
     suspend fun readShortProgress(): List<WatchProgress>
 
-    @Query("SELECT videoId, position, duration, timestamp, isMusic, isLocal FROM watch_history WHERE videoId = :videoId")
+    @Query("SELECT videoId, position, duration, timestamp, isMusic, isLocal, isShort FROM watch_history WHERE videoId = :videoId")
     suspend fun getProgress(videoId: String): WatchProgress?
+
+    /** [getProgress] for several rows of any kind; an id with no row is simply absent. */
+    @Query(
+        "SELECT videoId, position, duration, timestamp, isMusic, isLocal, isShort FROM watch_history " +
+            "WHERE videoId IN (:videoIds)",
+    )
+    suspend fun getProgressRows(videoIds: List<String>): List<WatchProgress>
+
+    @Query(
+        "SELECT COUNT(*) AS rowCount, COALESCE(SUM(position), 0) AS positionSum, COALESCE(SUM(duration), 0) AS durationSum, " +
+            "COALESCE(SUM(timestamp), 0) AS timestampSum, " +
+            "COALESCE(SUM(isMusic + 2 * isLocal + 4 * isShort), 0) AS flagSum FROM watch_history",
+    )
+    suspend fun progressFingerprint(): WatchProgressFingerprint
+
+    @Query("SELECT * FROM watch_history WHERE videoId IN (:videoIds)")
+    suspend fun getEntries(videoIds: List<String>): List<WatchHistoryEntity>
+
+    /**
+     * One page of the rows linked sync sends, in [WatchHistoryEntity.videoId] order after [afterVideoId]: a row
+     * that changes while sync reads keeps its place, so none is skipped or read twice.
+     */
+    @Query("SELECT * FROM watch_history WHERE isLocal = 0 AND videoId > :afterVideoId ORDER BY videoId LIMIT :limit")
+    suspend fun getSyncPage(
+        afterVideoId: String,
+        limit: Int,
+    ): List<WatchHistoryEntity>
+
+    /** [getSyncPage] with only the ids. */
+    @Query("SELECT videoId FROM watch_history WHERE isLocal = 0 AND videoId > :afterVideoId ORDER BY videoId LIMIT :limit")
+    suspend fun getSyncKeyPage(
+        afterVideoId: String,
+        limit: Int,
+    ): List<String>
 
     /** Progress for just [videoIds], so a search page asks about its own results and nothing else. */
     @Query(
-        "SELECT videoId, position, duration, timestamp, isMusic, isLocal FROM watch_history " +
+        "SELECT videoId, position, duration, timestamp, isMusic, isLocal, isShort FROM watch_history " +
             "WHERE isMusic = 0 AND isLocal = 0 AND videoId IN (:videoIds)",
     )
     suspend fun getProgressFor(videoIds: List<String>): List<WatchProgress>
@@ -200,14 +342,6 @@ interface WatchHistoryDao {
     )
     suspend fun getLatestUnfinishedVideo(): WatchHistoryEntity?
 
-    /**
-     * Marks a video as fully watched by setting position = duration.
-     * This excludes it from the continue-watching popup on the next launch.
-     * Called when the user explicitly dismisses the restored-session mini-player.
-     */
-    @Query("UPDATE watch_history SET position = duration WHERE videoId = :videoId")
-    suspend fun markAsWatched(videoId: String)
-
     companion object {
         /** Matches either value in the page queries' 0/1 filters. */
         const val ANY = -1
@@ -222,6 +356,16 @@ data class WatchProgress(
     val timestamp: Long,
     val isMusic: Boolean = false,
     val isLocal: Boolean = false,
+    val isShort: Boolean = false,
+)
+
+/** Sums over every row, so a reader holding the rows can tell whether the table changed under it. */
+data class WatchProgressFingerprint(
+    val rowCount: Long,
+    val positionSum: Long,
+    val durationSum: Long,
+    val timestampSum: Long,
+    val flagSum: Long,
 )
 
 /** One row of [WatchHistoryDao.getChannelVideoCounts]. */

@@ -6,10 +6,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import io.github.aedev.flow.R
+import io.github.aedev.flow.data.localmedia.LocalMediaIds
 import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.player.EnhancedPlayerManager
 import io.github.aedev.flow.player.state.SubtitleLoadFailure
 import io.github.aedev.flow.player.state.SubtitleOption
+import io.github.aedev.flow.player.stream.CaptionUrlFallback
 import io.github.aedev.flow.ui.screens.player.VideoPlayerViewModel
 import io.github.aedev.flow.ui.screens.player.state.PlayerScreenState
 import io.github.aedev.flow.ui.screens.player.state.SubtitleSelection
@@ -26,7 +28,7 @@ internal fun VideoLoadEffect(
     viewModel: VideoPlayerViewModel,
 ) {
     LaunchedEffect(videoId) {
-        screenState.resetForNewVideo()
+        screenState.resetForNewVideo(videoId)
 
         viewModel.loadVideoInfo(videoId, NetworkState.isOnWifi(context))
     }
@@ -103,7 +105,7 @@ internal fun GlobalVideoSyncEffect(
         val current = currentVideo() ?: return@LaunchedEffect
         if (uiState.isRestoredSession || commentsLoadedFor == current.id) return@LaunchedEffect
         commentsLoadedFor = current.id
-        viewModel.loadComments(current.id)
+        viewModel.ensureCommentsLoaded(current.id)
     }
 }
 
@@ -141,9 +143,10 @@ internal fun SubscriptionAndLikeEffect(
     // result is what stopped the subscribe button and the like state ever loading once the load
     // stopped producing one. The video id is a key too, or the next video from the same channel
     // kept the previous video's collector.
+    // A file on the device has no channel, but its like button still reads its favourite.
     LaunchedEffect(uiState.cachedVideo?.channelId, videoId) {
         val channelId = uiState.cachedVideo?.channelId.orEmpty()
-        if (channelId.isNotEmpty()) {
+        if (channelId.isNotEmpty() || LocalMediaIds.isLocal(videoId)) {
             viewModel.loadSubscriptionAndLikeState(channelId, videoId)
         }
     }
@@ -201,7 +204,9 @@ internal fun SubtitleLoadErrorEffect(
                     context.getString(R.string.subtitle_translation_unavailable, options[fallback].label)
                 } else {
                     SubtitleSelection.disable()
-                    context.getString(R.string.subtitle_load_failed, failure.label)
+                    val unavailable = CaptionUrlFallback.isUnavailable(failure.httpStatus)
+                    val messageRes = if (unavailable) R.string.subtitle_unavailable_for_video else R.string.subtitle_load_failed
+                    context.getString(messageRes, failure.label)
                 }
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }

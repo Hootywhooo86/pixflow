@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -37,25 +38,26 @@ fun QrCodeImage(
     text: String,
     modifier: Modifier = Modifier,
 ) {
-    val bitmap = remember(text) { generateQrBitmap(text, 640) }
+    val bitmap = remember(text) { generateQrBitmap(text) }
     if (bitmap != null) {
+        // One pixel per module, scaled without smoothing: modules stay sharp-edged at any size, which a camera
+        // across a room needs (#2799).
         Image(
             bitmap = bitmap.asImageBitmap(),
             contentDescription = stringResource(R.string.sync_qr_content_description),
             modifier = modifier,
+            filterQuality = FilterQuality.None,
         )
     }
 }
 
-private fun generateQrBitmap(
-    text: String,
-    size: Int,
-): Bitmap? =
+private fun generateQrBitmap(text: String): Bitmap? =
     try {
         // The spec's minimum quiet zone is 4 modules; the code is shown on a dark container in dark
         // theme, so anything less leaves scanners hunting for the finder patterns.
         val hints = mapOf(EncodeHintType.MARGIN to 4)
-        val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, hints)
+        val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, hints)
+        val size = matrix.width
         val pixels = IntArray(size * size)
         for (y in 0 until size) {
             val offset = y * size

@@ -52,14 +52,12 @@ class CommentsPagerTest {
         playbackState: MutableStateFlow<CommentsPlaybackState> = MutableStateFlow(CommentsPlaybackState.READY),
         isCurrentVideo: (String) -> Boolean = { true },
         fetchTimeoutMs: Long? = null,
-        prefetchPages: Int = 0,
     ) = CommentsPager(
-        repository = repository,
+        source = VideoCommentsSource(repository),
         scope = scope,
         playbackState = playbackState,
         isCurrentVideo = isCurrentVideo,
         fetchTimeoutMs = fetchTimeoutMs,
-        prefetchPages = prefetchPages,
     )
 
     @Test
@@ -220,44 +218,113 @@ class CommentsPagerTest {
         }
 
     @Test
-    fun `the prefetch walks a bounded number of further pages and then stops`() =
+    fun `the first page reads nothing ahead until the list is scrolled`() =
         runTest(testDispatcher) {
             val scope = CoroutineScope(testDispatcher)
             coEvery { repository.getVideoComments("vid_a", null) } returns
                 CommentsPageResult(comments = listOf(comment("c1")), continuation = "page_2")
-            coEvery { repository.getMoreVideoComments("vid_a", "page_2") } returns
-                CommentsPageResult(comments = listOf(comment("c2")), continuation = "page_3")
-            coEvery { repository.getMoreVideoComments("vid_a", "page_3") } returns
-                CommentsPageResult(comments = listOf(comment("c3")), continuation = "page_4")
-            coEvery { repository.getMoreVideoComments("vid_a", "page_4") } returns
-                CommentsPageResult(comments = listOf(comment("c4")), continuation = "page_5")
-            val pager = pager(scope, prefetchPages = 2)
+            val pager = pager(scope)
 
             pager.load("vid_a")
             advanceUntilIdle()
 
-            assertThat(pager.comments.value.map { it.id }).containsExactly("c1", "c2", "c3").inOrder()
-            coVerify(exactly = 0) { repository.getMoreVideoComments("vid_a", "page_4") }
+            assertThat(pager.comments.value.map { it.id }).containsExactly("c1")
             assertThat(pager.hasMore.value).isTrue()
+            coVerify(exactly = 0) { repository.getMoreVideoComments(any(), any()) }
             scope.cancel()
         }
 
     @Test
-    fun `the prefetch stops at the end of the section`() =
+    fun `picking the order already showing keeps the loaded pages`() =
         runTest(testDispatcher) {
             val scope = CoroutineScope(testDispatcher)
-            coEvery { repository.getVideoComments("vid_a", null) } returns
+            val newest = VideoCommentSort("Newest", "newest", selected = false)
+            coEvery { repository.getVideoComments("vid_a", "newest") } returns
                 CommentsPageResult(comments = listOf(comment("c1")), continuation = "page_2")
             coEvery { repository.getMoreVideoComments("vid_a", "page_2") } returns
-                CommentsPageResult(comments = listOf(comment("c2")))
-            val pager = pager(scope, prefetchPages = 3)
+                CommentsPageResult(comments = listOf(comment("c2")), continuation = "page_3")
+            val pager = pager(scope)
 
-            pager.load("vid_a")
+            pager.selectSort("vid_a", newest)
+            advanceUntilIdle()
+            pager.loadMore("vid_a")
+            advanceUntilIdle()
+            pager.selectSort("vid_a", newest)
             advanceUntilIdle()
 
             assertThat(pager.comments.value.map { it.id }).containsExactly("c1", "c2").inOrder()
+            coVerify(exactly = 1) { repository.getVideoComments("vid_a", "newest") }
+            coVerify(exactly = 0) { repository.getMoreVideoComments("vid_a", "page_3") }
+            scope.cancel()
+        }
+
+    @Test
+    fun `going back to the order the first page came in fetches nothing`() =
+        runTest(testDispatcher) {
+            val scope = CoroutineScope(testDispatcher)
+            val top = VideoCommentSort("Top", "top", selected = true)
+            coEvery { repository.getVideoComments("vid_a", null) } returns
+                CommentsPageResult(comments = listOf(comment("c1")), sortOptions = listOf(top))
+            val pager = pager(scope)
+
+            pager.load("vid_a")
+            advanceUntilIdle()
+            pager.selectSort("vid_a", top)
+            advanceUntilIdle()
+
+            assertThat(pager.comments.value.map { it.id }).containsExactly("c1")
+            coVerify(exactly = 0) { repository.getVideoComments("vid_a", "top") }
+            scope.cancel()
+        }
+
+    @Test
+    fun `oldest reads newest to its end and shows the list once it has`() =
+        runTest(testDispatcher) {
+            val scope = CoroutineScope(testDispatcher)
+            val newest = VideoCommentSort("Newest", "newest", selected = false)
+            coEvery { repository.getVideoComments("vid_a", "newest") } returns
+                CommentsPageResult(comments = listOf(comment("c1")), continuation = "page_2")
+            coEvery { repository.getMoreVideoComments("vid_a", "page_2") } returns
+                CommentsPageResult(comments = listOf(comment("c2")), continuation = "page_3")
+            coEvery { repository.getMoreVideoComments("vid_a", "page_3") } returns
+                CommentsPageResult(comments = listOf(comment("c3")))
+            val pager = pager(scope)
+
+            pager.selectOldest("vid_a", newest)
+            advanceUntilIdle()
+
+            assertThat(pager.comments.value.map { it.id }).containsExactly("c1", "c2", "c3").inOrder()
             assertThat(pager.hasMore.value).isFalse()
-            coVerify(exactly = 1) { repository.getMoreVideoComments("vid_a", "page_2") }
+            assertThat(pager.isLoading.value).isFalse()
+            assertThat(pager.oldestCapped.value).isFalse()
+
+            pager.selectOldest("vid_a", newest)
+            advanceUntilIdle()
+            coVerify(exactly = 1) { repository.getVideoComments("vid_a", "newest") }
+            scope.cancel()
+        }
+
+    @Test
+    fun `oldest stops at its page limit and says it did`() =
+        runTest(testDispatcher) {
+            val scope = CoroutineScope(testDispatcher)
+            coEvery { repository.getVideoComments("vid_a", "newest") } returns
+                CommentsPageResult(comments = listOf(comment("p1")), continuation = "p2")
+            coEvery { repository.getMoreVideoComments("vid_a", any()) } answers {
+                val page = secondArg<String>().removePrefix("p").toInt()
+                CommentsPageResult(comments = listOf(comment("p$page")), continuation = "p${page + 1}")
+            }
+            val pager = pager(scope)
+
+            pager.selectOldest("vid_a", VideoCommentSort("Newest", "newest", selected = false))
+            advanceUntilIdle()
+
+            assertThat(pager.comments.value).hasSize(OLDEST_PAGE_LIMIT)
+            assertThat(pager.oldestCapped.value).isTrue()
+            coVerify(exactly = OLDEST_PAGE_LIMIT - 1) { repository.getMoreVideoComments("vid_a", any()) }
+
+            pager.selectSort("vid_a", VideoCommentSort("Top", "top", selected = true))
+            assertThat(pager.oldestCapped.value).isFalse()
             scope.cancel()
         }
 
@@ -369,6 +436,27 @@ class CommentsPagerTest {
 
             assertThat(pager.comments.value.map { it.id }).containsExactly("top")
             assertThat(pager.isLoadingMore.value).isFalse()
+            scope.cancel()
+        }
+
+    @Test
+    fun `ensureLoaded fetches once and keeps what has loaded`() =
+        runTest(testDispatcher) {
+            val scope = CoroutineScope(testDispatcher)
+            coEvery { repository.getVideoComments("vid_a", null) } returns CommentsPageResult(comments = listOf(comment("c1")))
+            coEvery { repository.getVideoComments("vid_b", null) } returns CommentsPageResult(comments = listOf(comment("c2")))
+            val pager = pager(scope)
+
+            pager.ensureLoaded("vid_a")
+            advanceUntilIdle()
+            pager.ensureLoaded("vid_a")
+            advanceUntilIdle()
+            coVerify(exactly = 1) { repository.getVideoComments("vid_a", null) }
+            assertThat(pager.comments.value.map { it.id }).containsExactly("c1")
+
+            pager.ensureLoaded("vid_b")
+            advanceUntilIdle()
+            assertThat(pager.comments.value.map { it.id }).containsExactly("c2")
             scope.cancel()
         }
 
@@ -548,12 +636,42 @@ class CommentsPagerTest {
         }
 
     @Test
+    fun `a reply page that fails keeps its link, stops loading and can be tried again`() =
+        runTest(testDispatcher) {
+            val scope = CoroutineScope(testDispatcher)
+            val parent = comment("c1", continuationToken = "replies_token", replies = listOf(comment("r1")))
+            coEvery { repository.getVideoComments("vid_a", null) } returns
+                CommentsPageResult(comments = listOf(parent, comment("c2")))
+            coEvery { repository.getVideoCommentReplies("vid_a", "replies_token") } returns null andThen
+                CommentsPageResult(comments = listOf(comment("r2")), continuation = "page_3")
+            val pager = pager(scope)
+            val thread = { pager.comments.value.first() }
+
+            pager.load("vid_a")
+            advanceUntilIdle()
+            pager.loadMoreReplies("vid_a", thread())
+            assertThat(pager.comments.value.map { it.isLoadingReplies }).containsExactly(true, false).inOrder()
+            advanceUntilIdle()
+
+            assertThat(thread().isLoadingReplies).isFalse()
+            assertThat(thread().replies.map { it.id }).containsExactly("r1")
+            assertThat(thread().continuationToken).isEqualTo("replies_token")
+
+            pager.loadMoreReplies("vid_a", thread())
+            advanceUntilIdle()
+            assertThat(thread().isLoadingReplies).isFalse()
+            assertThat(thread().replies.map { it.id }).containsExactly("r1", "r2").inOrder()
+            assertThat(thread().continuationToken).isEqualTo("page_3")
+            scope.cancel()
+        }
+
+    @Test
     fun `a video with comments turned off is marked disabled and the next video is not`() =
         runTest(testDispatcher) {
             val scope = CoroutineScope(testDispatcher)
             coEvery { repository.getVideoComments("vid_a", null) } returns CommentsPageResult.DISABLED
             coEvery { repository.getVideoComments("vid_b", null) } returns CommentsPageResult(comments = listOf(comment("c1")))
-            val pager = pager(scope, prefetchPages = 3)
+            val pager = pager(scope)
 
             pager.load("vid_a")
             advanceUntilIdle()

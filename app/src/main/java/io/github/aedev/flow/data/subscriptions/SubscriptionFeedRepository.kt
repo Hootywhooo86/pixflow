@@ -15,16 +15,12 @@ import io.github.aedev.flow.data.model.VideoCollaborator
 import io.github.aedev.flow.data.model.toUiModel
 import io.github.aedev.flow.data.subscriptions.SubscriptionFeedMerger.preservingEnrichedMetadata
 import io.github.aedev.flow.di.ProfileDb
+import io.github.aedev.flow.notification.SubscriptionInbox
 import io.github.aedev.flow.utils.PerformanceDispatcher
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.takeWhile
-import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -61,17 +57,15 @@ class SubscriptionFeedRepository
         private val playerPreferences: PlayerPreferences,
         private val collabIndex: ChannelCollabIndex,
         private val subscriptionGroupDao: SubscriptionGroupDao,
+        private val inbox: SubscriptionInbox,
+        private val lengthTopUp: SubscriptionLengthTopUp,
     ) {
-        /**
-         * Guards against overlapping refreshes; the screen, the startup pass and the worker can all
-         * fire within the same second, and a second sweep would only duplicate the first one's work.
-         */
-        private val refreshLock = Mutex()
+        private val refreshes = SubscriptionRefreshQueue()
 
         private val collaborationsLock = Mutex()
 
-        /** The refresh holding [refreshLock], for a caller that arrives while it runs. */
-        private val running = MutableStateFlow<SubscriptionFeedRefreshProgress?>(null)
+        /** Lookups for rows a running refresh shows but has not stored yet; written with those rows (#2573). */
+        private val pendingLookups = LookedUpRows()
 
         /**
          * The stored feed. With a group's [scope], that group's rows are read on their own as well,
@@ -109,16 +103,24 @@ class SubscriptionFeedRepository
             }
         }
 
-        /** [planRefresh] for the All chip: the channels of hidden groups and of groups kept out of All are skipped (#1387). */
+        /**
+         * [planRefresh] for the All chip: the channels of hidden groups and of groups kept out of All are
+         * skipped (#1387), unless channel groups are switched off.
+         */
         suspend fun planAllRefresh(force: Boolean): SubscriptionRefreshPlan {
             val subscriptions = subscriptionRepository.getAllSubscriptions().first()
+            // With groups switched off, nothing on screen says a channel is left out, so none is.
             val shown =
-                allChipScope(
-                    subscribedIds = subscriptions.map { it.channelId },
-                    groups = subscriptionGroupDao.getAllGroupsOnce().map { it.toUiModel() },
-                    hiddenGroups = playerPreferences.subscriptionHiddenGroups.first(),
-                    groupsOutOfAll = playerPreferences.subscriptionGroupsOutOfAll.first(),
-                )
+                if (!playerPreferences.subscriptionGroupsEnabled.first()) {
+                    null
+                } else {
+                    allChipScope(
+                        subscribedIds = subscriptions.map { it.channelId },
+                        groups = subscriptionGroupDao.getAllGroupsOnce().map { it.toUiModel() },
+                        hiddenGroups = playerPreferences.subscriptionHiddenGroups.first(),
+                        groupsOutOfAll = playerPreferences.subscriptionGroupsOutOfAll.first(),
+                    )
+                }
             return SubscriptionRefreshPlanner.planForAll(subscriptions, shown, System.currentTimeMillis(), force)
         }
 
@@ -127,34 +129,21 @@ class SubscriptionFeedRepository
          * can render partial results. The channels RSS settles on its own are stored as soon as the
          * RSS stage ends; the rest are stored when the checks finish.
          *
-         * Emits nothing when the plan is empty. When another refresh already holds the lock, follows
-         * that one's progress instead of starting a second sweep.
+         * Emits nothing when the plan is empty. When another refresh is already running, follows that
+         * one's progress, then fetches the channels it did not cover.
          */
         fun refresh(plan: SubscriptionRefreshPlan): Flow<SubscriptionFeedRefreshProgress> =
             flow {
-                if (plan.isEmpty) return@flow
-                if (!refreshLock.tryLock()) {
-                    Log.d(TAG, "A subscription refresh is already running; following it")
-                    emitAll(
-                        running.takeWhile { it != null }.filterNotNull().transformWhile {
-                            emit(it)
-                            !it.finished
-                        },
-                    )
-                    return@flow
-                }
-
                 val done =
-                    try {
-                        runRefresh(plan) { progress ->
-                            running.value = progress
-                            emit(progress)
+                    refreshes.run(plan, emit = { emit(it) }) { left, publish ->
+                        try {
+                            runRefresh(left, publish)
+                        } finally {
+                            pendingLookups.clear()
                         }
-                    } finally {
-                        running.value = null
-                        refreshLock.unlock()
-                    }
-                if (refreshCollaborations()) {
+                    } ?: return@flow
+                val toppedUp = topUpLengths(done.videos)
+                if (refreshCollaborations() || toppedUp) {
                     emit(done.copy(videos = withContext(PerformanceDispatcher.diskIO) { loadCachedFeed(plan.scope) }))
                 }
             }
@@ -163,11 +152,13 @@ class SubscriptionFeedRepository
             plan: SubscriptionRefreshPlan,
             publish: suspend (SubscriptionFeedRefreshProgress) -> Unit,
         ): SubscriptionFeedRefreshProgress {
+            // One cutoff for the whole pass: a write that took a later one pruned rows the fetch had
+            // just kept, such as a tab's "2 months ago", dated to the edge of the window (#2748).
+            val notBefore = System.currentTimeMillis() - SUBSCRIPTION_CACHE_WINDOW_MS
             val cachedRows =
                 withContext(PerformanceDispatcher.diskIO) {
                     plan.channelIds.chunked(SQLITE_VARIABLE_LIMIT).flatMap { cacheDao.getSubscriptionFeedForChannels(it) }
                 }
-            val sliceCached = cachedRows.map { it.toVideo() }
             val lastFeedFetchAt =
                 withContext(PerformanceDispatcher.diskIO) {
                     subscriptionRepository.getAllSubscriptions().first().associate { it.channelId to it.lastFeedFetchAt }
@@ -184,9 +175,10 @@ class SubscriptionFeedRepository
             rssSubscriptionService
                 .fetchSubscriptionVideos(
                     channelIds = plan.channelIds,
-                    knownVideoIds = if (plan.isFullRefresh) emptySet() else sliceCached.mapTo(HashSet()) { it.id },
+                    knownVideoIds = if (plan.isFullRefresh) emptySet() else cachedRows.mapTo(HashSet()) { it.videoId },
                     storedReelVerdicts = trustedReelVerdicts(cachedRows, lastFeedFetchAt),
                     readAllTabs = plan.readAllTabs,
+                    notBeforeMillis = notBefore,
                 ).collect { chunk ->
                     failedChannelIds = chunk.failedChannelIds
                     failedChannelReasons = chunk.failedChannelReasons
@@ -194,13 +186,14 @@ class SubscriptionFeedRepository
                     reelIds = chunk.reelIds
                     if (chunk.videos.isNotEmpty()) {
                         latestChunkVideos = chunk.videos
+                        val now = System.currentTimeMillis()
                         previewVideos =
                             SubscriptionFeedMerger
                                 .mergeSubscriptionFeed(
                                     freshVideos = chunk.videos,
                                     cachedVideos = previewVideos,
-                                    now = System.currentTimeMillis(),
-                                    windowMs = SUBSCRIPTION_CACHE_WINDOW_MS,
+                                    now = now,
+                                    windowMs = now - notBefore,
                                     maxItems = Int.MAX_VALUE,
                                 ).withHighQualityThumbnails()
                     }
@@ -209,9 +202,9 @@ class SubscriptionFeedRepository
                         persist(
                             channelIds = plan.channelIds.filter { it in settled },
                             freshVideos = latestChunkVideos,
-                            sliceCached = sliceCached,
                             failedChannelIds = emptySet(),
                             refreshTime = System.currentTimeMillis(),
+                            notBefore = notBefore,
                             dropUnfollowed = false,
                             reelIds = reelIds,
                         )
@@ -235,9 +228,9 @@ class SubscriptionFeedRepository
                 persist(
                     channelIds = remaining,
                     freshVideos = latestChunkVideos,
-                    sliceCached = sliceCached,
                     failedChannelIds = failedChannelIds + incompleteChannelIds,
                     refreshTime = System.currentTimeMillis(),
+                    notBefore = notBefore,
                     dropUnfollowed = plan.isFullRefresh,
                     reelIds = reelIds,
                 )
@@ -260,13 +253,15 @@ class SubscriptionFeedRepository
          * Replaces the rows of [channelIds] with their fetched and earlier rows together, and stamps
          * the ones that answered. Every other channel's rows are left as they are. [dropUnfollowed]
          * also removes the uploads of channels no longer followed, which only a full refresh may do.
+         * The earlier rows are read in the same transaction as the write, so lengths the player
+         * lookups stored while the refresh ran are kept rather than written back to zero (#2573).
          */
         private suspend fun persist(
             channelIds: List<String>,
             freshVideos: List<Video>,
-            sliceCached: List<Video>,
             failedChannelIds: Set<String>,
             refreshTime: Long,
+            notBefore: Long,
             dropUnfollowed: Boolean,
             reelIds: Set<String>,
         ) {
@@ -275,41 +270,49 @@ class SubscriptionFeedRepository
                 withContext(PerformanceDispatcher.diskIO) {
                     subscriptionRepository.getAllSubscriptions().first().mapTo(HashSet()) { it.channelId }
                 }
-            val write =
-                subscriptionFeedWrite(
-                    channelIds = channelIds,
-                    freshVideos = freshVideos.filter { it.channelId in written },
-                    cachedSlice = sliceCached.filter { it.channelId in written },
-                    failedChannelIds = failedChannelIds,
-                    subscribedChannelIds = subscribedChannelIds,
-                    now = refreshTime,
-                    windowMs = SUBSCRIPTION_CACHE_WINDOW_MS,
-                    maxPerChannel = MAX_ROWS_PER_CHANNEL,
-                    reelIds = reelIds,
-                )
-
-            val entities = write.rows.map { it.toEntity(refreshTime) }
-            withContext(PerformanceDispatcher.diskIO) {
-                database.withTransaction {
-                    val deleted =
-                        if (dropUnfollowed) {
-                            channelIds + cacheDao.subscriptionUploadChannelIds().filterNot { it in subscribedChannelIds }
-                        } else {
-                            channelIds
+            val (write, before) =
+                withContext(PerformanceDispatcher.diskIO) {
+                    database.withTransaction {
+                        val prior =
+                            channelIds.chunked(SQLITE_VARIABLE_LIMIT).flatMap { ids ->
+                                cacheDao.getSubscriptionFeedForChannels(ids).map { it.toVideo() }
+                            }
+                        val merged =
+                            subscriptionFeedWrite(
+                                channelIds = channelIds,
+                                freshVideos = freshVideos.filter { it.channelId in written },
+                                cachedSlice = prior,
+                                failedChannelIds = failedChannelIds,
+                                subscribedChannelIds = subscribedChannelIds,
+                                now = refreshTime,
+                                notBefore = notBefore,
+                                maxPerChannel = MAX_ROWS_PER_CHANNEL,
+                                reelIds = reelIds,
+                            )
+                        val write = merged.copy(rows = pendingLookups.takeInto(merged.rows))
+                        val deleted =
+                            if (dropUnfollowed) {
+                                channelIds + cacheDao.subscriptionUploadChannelIds().filterNot { it in subscribedChannelIds }
+                            } else {
+                                channelIds
+                            }
+                        deleted.chunked(SQLITE_VARIABLE_LIMIT).forEach { ids ->
+                            cacheDao.deleteSubscriptionFeedForChannels(ids)
                         }
-                    deleted.chunked(SQLITE_VARIABLE_LIMIT).forEach { ids ->
-                        cacheDao.deleteSubscriptionFeedForChannels(ids)
+                        cacheDao.insertSubscriptionFeed(write.rows.map { it.toEntity(refreshTime) })
+                        cacheDao.pruneSubscriptionFeedOlderThan(notBefore)
+                        write to prior
                     }
-                    cacheDao.insertSubscriptionFeed(entities)
-                    cacheDao.pruneSubscriptionFeedOlderThan(refreshTime - SUBSCRIPTION_CACHE_WINDOW_MS)
                 }
+            withContext(PerformanceDispatcher.diskIO) {
                 subscriptionRepository.markFeedFetched(write.fetchedChannelIds, refreshTime)
                 val cachedCount = cacheDao.getSubscriptionFeedCount()
                 playerPreferences.setSubscriptionLastRefresh(refreshTime, cachedCount)
+                inbox.record(write.rows, before, refreshTime)
             }
             Log.i(
                 TAG,
-                "Persisted ${entities.size} rows for ${channelIds.size} channels " +
+                "Persisted ${write.rows.size} rows for ${channelIds.size} channels " +
                     "(dropUnfollowed=$dropUnfollowed, failed=${failedChannelIds.size})",
             )
         }
@@ -346,14 +349,25 @@ class SubscriptionFeedRepository
             if (rows.isEmpty()) return
 
             withContext(PerformanceDispatcher.diskIO) {
+                val before = cacheDao.getSubscriptionFeedForChannels(listOf(channelId)).map { it.toVideo() }
                 cacheDao.insertSubscriptionFeedIfAbsent(rows)
+                inbox.record(rows.map { it.toVideo() }, before, now)
             }
             Log.d(TAG, "Seeded ${rows.size} row(s) for $channelId from the notification check")
         }
 
         /** The feed's stored copy of [videoId], or null when the feed has never seen it. */
+        suspend fun hasCachedFeed(): Boolean = withContext(PerformanceDispatcher.diskIO) { cacheDao.getSubscriptionFeedCount() > 0 }
+
         suspend fun cachedVideo(videoId: String): Video? =
             withContext(PerformanceDispatcher.diskIO) { cacheDao.getSubscriptionFeedRow(videoId)?.toVideo() }
+
+        /** Scheduled streams whose start passed within [STREAM_START_WINDOW_MS], newest first, which only a player lookup can confirm as live. */
+        suspend fun streamsPastTheirStart(limit: Int): List<Video> =
+            withContext(PerformanceDispatcher.diskIO) {
+                val now = System.currentTimeMillis()
+                cacheDao.scheduledStreamsStartedBetween(now - STREAM_START_WINDOW_MS, now, limit).map { it.toVideo() }
+            }
 
         /** Each followed channel's newest cached upload time, for ordering channels by activity. */
         suspend fun latestUploadByChannel(): Map<String, Long> =
@@ -361,30 +375,36 @@ class SubscriptionFeedRepository
                 cacheDao.subscriptionLatestUploads().associate { it.channelId to it.latestUploadAt }
             }
 
-        /** Writes back metadata the on-demand player lookup resolved for already-cached rows. */
+        /**
+         * Writes back metadata the on-demand player lookup resolved. A row a running refresh shows but
+         * has not stored yet is kept for that refresh to write; the check runs in the transaction, so
+         * the refresh's own write either sees the update or comes after it.
+         */
         suspend fun updateEnrichedMetadata(videos: Collection<Video>) {
             if (videos.isEmpty()) return
             withContext(PerformanceDispatcher.diskIO) {
                 database.withTransaction {
-                    videos.forEach { video ->
-                        cacheDao.updateSubscriptionFeedMetadata(
-                            videoId = video.id,
-                            title = video.title,
-                            channelName = video.channelName,
-                            channelId = video.channelId,
-                            thumbnailUrl = video.thumbnailUrl,
-                            duration = video.duration,
-                            viewCount = video.viewCount,
-                            // The cache has no column for a scheduled stream, so it is stored as
-                            // live + upcoming and read back the same way.
-                            isLive = video.isLive || video.isScheduledLive,
-                            isUpcoming = video.isUpcoming,
-                            uploadDate = video.uploadDate,
-                            timestamp = video.timestamp,
-                            timestampIsExact = video.timestampIsExact,
-                        )
-                    }
+                    val unstored =
+                        videos.filter { video ->
+                            val (live, upcoming) = FeedStreamColumns.write(video)
+                            cacheDao.updateSubscriptionFeedMetadata(
+                                videoId = video.id,
+                                title = video.title,
+                                channelName = video.channelName,
+                                channelId = video.channelId,
+                                thumbnailUrl = video.thumbnailUrl,
+                                duration = video.duration,
+                                viewCount = video.viewCount,
+                                isLive = live,
+                                isUpcoming = upcoming,
+                                uploadDate = video.uploadDate,
+                                timestamp = video.timestamp,
+                                timestampIsExact = video.timestampIsExact,
+                            ) == 0
+                        }
+                    if (refreshes.isRunning) pendingLookups.remember(unstored)
                 }
+                inbox.dropMutedStreams(videos)
             }
         }
 
@@ -402,8 +422,18 @@ class SubscriptionFeedRepository
             val (inserts, updates) = splitChannelTabUploads(recent, stored)
             withContext(PerformanceDispatcher.diskIO) {
                 cacheDao.insertSubscriptionFeedIfAbsent(inserts.map { it.toEntity(now) })
+                val insertedChannels = inserts.mapTo(HashSet()) { it.channelId }
+                inbox.record(inserts, stored.filter { it.channelId in insertedChannels }, now)
             }
             updateEnrichedMetadata(updates)
+        }
+
+        /** Fills lengths RSS left out from the channels' own tabs (#2573). True when any row changed. */
+        private suspend fun topUpLengths(rows: List<Video>): Boolean {
+            val uploads = lengthTopUp.read(rows)
+            if (uploads.isEmpty()) return false
+            mergeChannelTabUploads(uploads)
+            return true
         }
 
         private suspend fun loadCachedFeed(scope: Set<String>? = null): List<Video> = observeFeed(scope).first()
@@ -450,6 +480,7 @@ class SubscriptionFeedRepository
             const val SUBSCRIPTION_FEED_LOOKBACK_DAYS = 60L
             const val SUBSCRIPTION_CACHE_WINDOW_MS = SUBSCRIPTION_FEED_LOOKBACK_DAYS * 24L * 60L * 60L * 1000L
             const val MAX_ROWS_PER_CHANNEL = 60
+            const val STREAM_START_WINDOW_MS = 12L * 60L * 60L * 1000L
 
             /** A group read binds every id twice; this keeps it inside SQLite's 999 variables. */
             const val SCOPED_READ_MAX_CHANNELS = 400
@@ -485,34 +516,36 @@ private fun SubscriptionFeedEntity.toVideo() =
         collaborators = decodeCollaborators(collaboratorsJson),
         channelThumbnailUrls = decodeCollaborators(collaboratorsJson).map { it.thumbnailUrl }.filter { it.isNotBlank() },
         isShort = isShort,
-        isLive = isLive && uploadDate.containsLiveMarker(),
-        // A cached "upcoming" outlives its start time only until the next look at the row.
-        isUpcoming = isUpcoming && timestamp > System.currentTimeMillis(),
-        isScheduledLive = isUpcoming && isLive && timestamp > System.currentTimeMillis(),
-    )
+    ).withStream(FeedStreamColumns.read(isLive, isUpcoming, timestamp, duration, System.currentTimeMillis()))
+
+private fun Video.withStream(stream: FeedStreamColumns.Stream) =
+    copy(isLive = stream.isLive, isUpcoming = stream.isUpcoming, isScheduledLive = stream.isScheduledLive)
 
 private fun Video.toEntity(
     cachedAtMillis: Long,
     feedChannelId: String = "",
-) = SubscriptionFeedEntity(
-    videoId = id,
-    title = title,
-    channelName = channelName,
-    channelId = channelId,
-    thumbnailUrl = thumbnailUrl,
-    duration = duration,
-    viewCount = viewCount,
-    uploadDate = uploadDate,
-    timestamp = timestamp,
-    channelThumbnailUrl = channelThumbnailUrl,
-    isShort = isShort,
-    isLive = isLive,
-    isUpcoming = isUpcoming,
-    cachedAt = cachedAtMillis,
-    feedChannelId = feedChannelId,
-    collaboratorsJson = if (collaborators.size > 1) collaboratorJson.encodeToString(collaborators) else "",
-    timestampIsExact = timestampIsExact,
-)
+): SubscriptionFeedEntity {
+    val (live, upcoming) = FeedStreamColumns.write(this)
+    return SubscriptionFeedEntity(
+        videoId = id,
+        title = title,
+        channelName = channelName,
+        channelId = channelId,
+        thumbnailUrl = thumbnailUrl,
+        duration = duration,
+        viewCount = viewCount,
+        uploadDate = uploadDate,
+        timestamp = timestamp,
+        channelThumbnailUrl = channelThumbnailUrl,
+        isShort = isShort,
+        isLive = live,
+        isUpcoming = upcoming,
+        cachedAt = cachedAtMillis,
+        feedChannelId = feedChannelId,
+        collaboratorsJson = if (collaborators.size > 1) collaboratorJson.encodeToString(collaborators) else "",
+        timestampIsExact = timestampIsExact,
+    )
+}
 
 private val collaboratorJson = Json { ignoreUnknownKeys = true }
 
@@ -550,11 +583,3 @@ private fun ChannelRssEntry.toEntity(
     isUpcoming = publishedAtMillis > cachedAt + 60_000L,
     cachedAt = cachedAt,
 )
-
-private fun String.containsLiveMarker(): Boolean {
-    val text = lowercase()
-    return text.contains("live") ||
-        text.contains("stream") ||
-        text.contains("watching") ||
-        text.contains("started")
-}

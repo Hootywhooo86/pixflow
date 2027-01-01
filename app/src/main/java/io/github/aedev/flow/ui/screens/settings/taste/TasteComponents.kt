@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.recommendation.FlowPersona
+import io.github.aedev.flow.ui.components.settings.dpadFocusStop
 import io.github.aedev.flow.ui.components.shared.flowArtistShape
 import io.github.aedev.flow.ui.pixel.CircleShape
 import io.github.aedev.flow.ui.pixel.LinearProgressIndicator
@@ -47,7 +48,7 @@ private val RadarMaxWidth = 280.dp
 private val RadarStroke = 2.dp
 private val RadarGridStroke = 1.dp
 private val LegendDot = 10.dp
-private val MeterSpacing = 6.dp
+internal val MeterSpacing = 6.dp
 private const val RADAR_RINGS = 4
 private const val PROFILE_FILL_ALPHA = 0.28f
 private const val START_ANGLE = -PI / 2
@@ -76,7 +77,7 @@ internal fun PersonaHeroCard(
     maturity: Float,
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().dpadFocusStop(MaterialTheme.shapes.extraLarge),
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
@@ -129,7 +130,7 @@ internal fun TasteShapeCard(
 ) {
     val description = stringResource(R.string.taste_shape_description)
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().dpadFocusStop(MaterialTheme.shapes.extraLarge),
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
@@ -228,7 +229,7 @@ private fun polygon(
         close()
     }
 
-/** A settings row whose supporting line is a meter, for a weight or a trait. */
+/** A settings row whose supporting line is a meter, for a weight or a trait. On a remote, OK runs [onDpadClick]. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun TasteMeterRow(
@@ -237,8 +238,11 @@ internal fun TasteMeterRow(
     shape: Shape,
     detail: String? = null,
     trailing: (@Composable () -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
+    onDpadClick: (() -> Unit)? = null,
 ) {
     SegmentedListItem(
+        modifier = Modifier.dpadFocusStop(shape, onDpadClick),
         verticalAlignment = Alignment.CenterVertically,
         shapes = ListItemDefaults.shapes(shape = shape),
         colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -248,6 +252,7 @@ internal fun TasteMeterRow(
                 detail?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         },
+        leadingContent = leading,
         trailingContent = trailing,
     ) {
         Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)

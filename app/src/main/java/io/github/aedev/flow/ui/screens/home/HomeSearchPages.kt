@@ -4,6 +4,8 @@ import io.github.aedev.flow.data.model.Video
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+internal const val HOME_SEARCH_TIMEOUT_MS = 6_000L
+
 /**
  * Home's discovery searches. A page is fetched once per half hour however often load-more asks for
  * its query again, and the next page of a search that already filled Home with several cards is kept
@@ -70,6 +72,11 @@ internal class HomeSearchPages(
             .filter { (query, cards) -> cards >= PRODUCTIVE_CARDS && query in nextPage }
             .maxByOrNull { it.value }
             ?.key
+
+    /** Drops the kept next page of [query], so the feed stops digging deeper into it. */
+    suspend fun forget(query: String) {
+        mutex.withLock { nextPage.remove(query) }
+    }
 
     /** The search a cached page returned [videoId] in, or null once that page left the cache. */
     suspend fun queryOf(videoId: String): String? =

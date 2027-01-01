@@ -3,6 +3,10 @@ package io.github.aedev.flow.data.update
 import android.os.Build
 import io.github.aedev.flow.BuildConfig
 import io.github.aedev.flow.data.local.LocalDataManager
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,15 +18,25 @@ import kotlinx.coroutines.withContext
 import okhttp3.CacheControl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.IOException
-import java.util.concurrent.TimeUnit
-import javax.inject.Inject
-import javax.inject.Singleton
 
 private const val STABLE_RELEASE_API = "https://api.github.com/repos/Hootywhooo86/pixflow/releases/latest"
 private const val NIGHTLY_RELEASE_API = "https://api.github.com/repos/Hootywhooo86/pixflow/releases/tags/nightly"
 private const val NIGHTLY_CHANNEL = "nightly"
 private const val GITHUB_JSON = "application/vnd.github+json"
+
+/**
+ * Asks GitHub every time, but lets it answer "unchanged": a stored copy is never trusted without
+ * asking, and when the release has not changed its JSON is not downloaded again.
+ */
+private val ALWAYS_REVALIDATE = CacheControl.Builder().maxAge(0, TimeUnit.SECONDS).build()
+
+internal fun releaseRequest(url: String): Request =
+    Request
+        .Builder()
+        .url(url)
+        .header("Accept", GITHUB_JSON)
+        .cacheControl(ALWAYS_REVALIDATE)
+        .build()
 
 /** How the automatic checks space themselves out and which releases they may show. */
 internal object UpdateSchedule {
@@ -45,6 +59,12 @@ internal object UpdateSchedule {
         skippedVersion: String?,
         download: UpdateDownload,
     ): Boolean = version != skippedVersion && (download is UpdateDownload.Idle || download is UpdateDownload.Failed)
+
+    /** With the page turned off at launch, the launch check asks nothing and opens nothing. */
+    suspend fun opensOnLaunch(
+        pageOnLaunch: Boolean,
+        check: suspend () -> Boolean,
+    ): Boolean = pageOnLaunch && check()
 
     /** A launch reuses what this process already learned from GitHub and fetches only when it has asked nothing yet. */
     suspend fun <T> releaseForLaunch(
@@ -110,13 +130,7 @@ class UpdateRepository
         private suspend fun fetchLocked(): AppRelease? {
             val body =
                 withContext(Dispatchers.IO) {
-                    val request =
-                        Request
-                            .Builder()
-                            .url(if (isNightly) NIGHTLY_RELEASE_API else STABLE_RELEASE_API)
-                            .header("Accept", GITHUB_JSON)
-                            .cacheControl(CacheControl.FORCE_NETWORK)
-                            .build()
+                    val request = releaseRequest(if (isNightly) NIGHTLY_RELEASE_API else STABLE_RELEASE_API)
                     client.newCall(request).execute().use { response ->
                         if (!response.isSuccessful) throw IOException("Update check failed: HTTP ${response.code}")
                         response.body.string()
@@ -125,9 +139,14 @@ class UpdateRepository
             val parsed = parseGitHubRelease(body)
             val release =
                 if (isNightly) {
-                    parsed.toNightlyReleaseIfNewer(BuildConfig.NIGHTLY_RUN)
+                    parsed.toNightlyReleaseIfNewer(BuildConfig.NIGHTLY_RUN, BuildConfig.UPDATE_APK_PREFIX)
                 } else {
-                    parsed.toAppReleaseIfNewer(BuildConfig.VERSION_NAME, BuildConfig.PIXFLOW_BUILD, Build.SUPPORTED_ABIS.toList())
+                    parsed.toAppReleaseIfNewer(
+                        BuildConfig.VERSION_NAME,
+                        BuildConfig.PIXFLOW_BUILD,
+                        Build.SUPPORTED_ABIS.toList(),
+                        BuildConfig.UPDATE_APK_PREFIX,
+                    )
                 }
             dataManager.setLastUpdateCheck(System.currentTimeMillis())
             _latest.value = release

@@ -1,15 +1,18 @@
 package io.github.aedev.flow.ui.screens.settings.backup
 
+import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,10 +34,14 @@ import io.github.aedev.flow.data.local.LocalDataManager.AutoBackupFrequency
 import io.github.aedev.flow.data.local.LocalDataManager.AutoBackupType
 import io.github.aedev.flow.ui.components.settings.SettingsPage
 import io.github.aedev.flow.ui.components.settings.SettingsTabs
+import io.github.aedev.flow.ui.components.settings.notice
 import io.github.aedev.flow.ui.components.shared.FlowConfirmDialog
 import io.github.aedev.flow.ui.components.shared.FlowConnectedToggleGroup
 import io.github.aedev.flow.ui.components.shared.FlowProgressBanner
 import io.github.aedev.flow.ui.components.shared.FlowToggleOption
+import io.github.aedev.flow.ui.components.shared.LocalDpadNavigation
+import io.github.aedev.flow.ui.utils.rememberDocumentPickerAvailable
+import io.github.aedev.flow.ui.utils.rememberPickerLauncher
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -60,12 +67,15 @@ internal fun BackupScreen(
     val severalProfiles by viewModel.severalProfiles.collectAsStateWithLifecycle()
     val folder by viewModel.folder.collectAsStateWithLifecycle()
     val lastRun by viewModel.lastRun.collectAsStateWithLifecycle()
+    val importReport by viewModel.coordinator.importReport.collectAsStateWithLifecycle()
+    var showingReport by rememberSaveable { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableStateOf(tab ?: SettingsTabs.BACKUP_EXPORT) }
     var pendingExport by rememberSaveable { mutableStateOf<ExportKind?>(null) }
     var pendingImport by rememberSaveable { mutableStateOf<ImportKind?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val busy = stringResource(R.string.backup_busy)
+    val showReport = stringResource(R.string.import_report_show)
     val start: (Boolean) -> Unit = { started -> if (!started) scope.launch { snackbarHostState.showSnackbar(busy) } }
 
     (operation as? BackupOperation.Confirming)?.let { confirming ->
@@ -79,15 +89,26 @@ internal fun BackupScreen(
     }
 
     LaunchedEffect(operation) {
-        val message =
+        val (message, offersReport) =
             when (val current = operation) {
-                is BackupOperation.Succeeded -> current.message
-                is BackupOperation.Failed -> current.message
+                is BackupOperation.Succeeded -> current.message to current.offersReport
+                is BackupOperation.Failed -> current.message to false
                 else -> return@LaunchedEffect
             }
         viewModel.dismiss()
         // Dismissing changes this effect's key, which would cancel a snackbar shown from here.
-        scope.launch { snackbarHostState.showSnackbar(message) }
+        scope.launch {
+            if (!offersReport) {
+                snackbarHostState.showSnackbar(message)
+                return@launch
+            }
+            val result = snackbarHostState.showSnackbar(message, actionLabel = showReport, duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) showingReport = true
+        }
+    }
+
+    importReport?.takeIf { showingReport }?.let { report ->
+        ImportReportSheet(report = report, onDismiss = { showingReport = false })
     }
 
     val onExported: (Uri?) -> Unit = { uri ->
@@ -95,25 +116,27 @@ internal fun BackupScreen(
         pendingExport = null
         if (uri != null && kind != null) start(kind.start(viewModel.coordinator, uri))
     }
-    val jsonExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json"), onExported)
-    val zipExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip"), onExported)
+    val jsonExport = rememberPickerLauncher(ActivityResultContracts.CreateDocument("application/json"), onExported)
+    val zipExport = rememberPickerLauncher(ActivityResultContracts.CreateDocument("application/zip"), onExported)
     val importPicker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        rememberPickerLauncher(ActivityResultContracts.OpenDocument()) { uri ->
             val kind = pendingImport
             pendingImport = null
             if (uri != null && kind != null) start(kind.start(viewModel.coordinator, listOf(uri)))
         }
     val multiImportPicker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        rememberPickerLauncher(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             val kind = pendingImport
             pendingImport = null
             if (uris.isNotEmpty() && kind != null) start(kind.start(viewModel.coordinator, uris))
         }
     val folderPicker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        rememberPickerLauncher(ActivityResultContracts.OpenDocumentTree()) { uri ->
             uri?.let(viewModel::setFolder)
         }
 
+    val canPick = rememberDocumentPickerAvailable(backupPickerAction(selectedTab))
+    val onTv = LocalDpadNavigation.current
     val autoState =
         AutoBackupState(
             frequency = frequency,
@@ -180,15 +203,21 @@ internal fun BackupScreen(
             }
         },
     ) {
-        when (selectedTab) {
-            SettingsTabs.BACKUP_IMPORT -> {
+        when {
+            // A folder picked earlier keeps its automatic backups adjustable.
+            !canPick && (selectedTab != SettingsTabs.BACKUP_AUTO || folder == null) -> {
+                val text = if (onTv) R.string.backup_no_file_picker else R.string.backup_no_picker_app
+                notice("backup.no_picker", text = { stringResource(text) }, icon = Icons.Outlined.Info)
+            }
+
+            selectedTab == SettingsTabs.BACKUP_IMPORT -> {
                 importPage { kind ->
                     pendingImport = kind
                     if (kind.takesSeveralFiles) multiImportPicker.launch(kind.mimeTypes) else importPicker.launch(kind.mimeTypes)
                 }
             }
 
-            SettingsTabs.BACKUP_AUTO -> {
+            selectedTab == SettingsTabs.BACKUP_AUTO -> {
                 autoBackupPage(
                     state = autoState,
                     onFrequency = viewModel::setFrequency,
@@ -207,6 +236,14 @@ internal fun BackupScreen(
         }
     }
 }
+
+/** The picker a tab of this page cannot work without; the tabs of one device can differ in it (#3054). */
+internal fun backupPickerAction(tab: String): String =
+    when (tab) {
+        SettingsTabs.BACKUP_IMPORT -> Intent.ACTION_OPEN_DOCUMENT
+        SettingsTabs.BACKUP_AUTO -> Intent.ACTION_OPEN_DOCUMENT_TREE
+        else -> Intent.ACTION_CREATE_DOCUMENT
+    }
 
 private fun formatLastRun(epochMillis: Long): String =
     DateTimeFormatter

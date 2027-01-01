@@ -13,6 +13,7 @@ import io.github.aedev.flow.data.video.AutoDownloadResolution
 import io.github.aedev.flow.data.video.AutoDownloadTrigger
 import io.github.aedev.flow.player.EnhancedPlayerManager
 import io.github.aedev.flow.player.GlobalPlayerState
+import io.github.aedev.flow.player.analytics.VideoStartupTrace
 import io.github.aedev.flow.player.stream.PlaybackLoadResolver
 import io.github.aedev.flow.player.stream.PlaybackResolutionRequest
 import io.github.aedev.flow.player.stream.ResolvedPlayback
@@ -137,6 +138,8 @@ internal class PlaybackLoadController(
      * @param escalateToSabr If true (a 403-expiry reload), skip the fast direct-URL clients and
      *   extract straight through the durable WEB+PoToken+SABR path — fast clients return the same
      *   session-gated URLs that just 403'd, so re-trying them loops.
+     * @param freshStreams If true (a retry), never play an extraction kept from an earlier open.
+     * @param ignoreLocalCopy If true, stream even when the video is downloaded.
      */
     fun load(
         videoId: String,
@@ -144,6 +147,8 @@ internal class PlaybackLoadController(
         forceRefresh: Boolean,
         escalateToSabr: Boolean,
         resumePositionOverrideMs: Long?,
+        freshStreams: Boolean = false,
+        ignoreLocalCopy: Boolean = false,
     ) {
         notes.observe(videoId)
         if (LocalMediaIds.isLocal(videoId)) {
@@ -169,6 +174,7 @@ internal class PlaybackLoadController(
             return
         }
 
+        VideoStartupTrace.onRequested(videoId)
         refreshFeedExclusions()
         navigationHistory.push(videoId)
         _canGoPrevious.value = navigationHistory.canGoPrevious
@@ -186,7 +192,8 @@ internal class PlaybackLoadController(
         loadingVideoId = videoId
         autoDownload.onLoadStarted(videoId, loadToken)
 
-        val load = LoadContext(videoId, loadToken)
+        val load = LoadContext(videoId, loadToken, viewerChose = !playerManager.startedByItself(videoId))
+        collaborators.watchSessions.onLoadStarted(videoId, load.viewerChose)
         val sessionApplier = collaborators.sessionApplier
         activeLoadJob =
             scope.launch(networkDispatcher) {
@@ -203,10 +210,13 @@ internal class PlaybackLoadController(
                                 resumePositionOverrideMs = resumePositionOverrideMs,
                                 allowShorts = shortsEnabled,
                                 blockedChannelIds = exclusions.blockedChannelIds,
+                                freshStreams = freshStreams,
+                                ignoreLocalCopy = ignoreLocalCopy,
                             ),
                         isCurrent = { isCurrent(loadToken) },
                         resolveUpcoming = collaborators.upcomingPremiere::resolve,
                         onStep = { step ->
+                            VideoStartupTrace.onResolved(videoId)
                             sessionApplier.apply(step, load)
                             if (step is ResolvedPlayback.VodFromInnerTube && isCurrent(loadToken)) {
                                 withContext(Dispatchers.Main) { collaborators.liveChat.startReplay(videoId) }
@@ -233,6 +243,7 @@ internal class PlaybackLoadController(
         startPositionMs: Long? = null,
     ) {
         val loadToken = nextToken()
+        playerManager.holdSoundOnly(false)
         uiState.value = uiState.value.startLocalPlaybackOf(video, contentUri)
         GlobalPlayerState.setCurrentVideo(video)
         GlobalPlayerState.setExplicitBackgroundPlaybackActive(false)
@@ -289,7 +300,8 @@ internal class PlaybackLoadController(
 
     private fun refreshFeedExclusions() {
         scope.launch(ioDispatcher) {
-            runCatching { FlowNeuroEngine.getInstance(context).feedExclusions() }.onSuccess { exclusions = it }
+            runCatching { playerManager.feedExclusionsSource?.current() ?: FlowNeuroEngine.getInstance(context).feedExclusions() }
+                .onSuccess { exclusions = it }
         }
     }
 }

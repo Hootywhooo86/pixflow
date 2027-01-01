@@ -2,12 +2,15 @@ package io.github.aedev.flow.ui.screens.settings.appearance
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.material.icons.outlined.Animation
 import androidx.compose.material.icons.outlined.AppShortcut
 import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.EdgesensorHigh
 import androidx.compose.material.icons.outlined.FiberNew
 import androidx.compose.material.icons.outlined.Gradient
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.MotionPhotosOn
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.TextRotationNone
@@ -30,6 +33,10 @@ import io.github.aedev.flow.R
 import io.github.aedev.flow.data.local.AppFontSelection
 import io.github.aedev.flow.data.local.HomeFeedColumns
 import io.github.aedev.flow.data.local.HomeViewMode
+import io.github.aedev.flow.data.local.LoadingAnimation
+import io.github.aedev.flow.data.local.ThumbnailSize
+import io.github.aedev.flow.data.local.VideoCardStyle
+import io.github.aedev.flow.data.playlist.PlaylistCardColour
 import io.github.aedev.flow.platform.AppUiMode
 import io.github.aedev.flow.ui.components.settings.SettingsDestination
 import io.github.aedev.flow.ui.components.settings.SettingsPage
@@ -48,6 +55,7 @@ import io.github.aedev.flow.ui.theme.AppFont
 import io.github.aedev.flow.ui.theme.GridItemSize
 import io.github.aedev.flow.ui.theme.ThemeCatalog
 import io.github.aedev.flow.ui.theme.ThemeMode
+import io.github.aedev.flow.ui.utils.backdropBlurSupported
 import kotlinx.coroutines.launch
 
 /** Everything about how Flow looks: theme, icon, layout, and the sub-pages for finer control. */
@@ -70,8 +78,12 @@ internal fun AppearanceScreen(
     val gridItemSize by viewModel.gridItemSize.collectAsStateWithLifecycle()
     val libraryPreviews by viewModel.libraryPreviews.collectAsStateWithLifecycle()
     val separatePlaylists by viewModel.separatePlaylists.collectAsStateWithLifecycle()
+    val playlistCards by viewModel.playlistCards.collectAsStateWithLifecycle()
     val appLogo by viewModel.appLogo.collectAsStateWithLifecycle()
     val topBarProfile by viewModel.topBarProfile.collectAsStateWithLifecycle()
+    val topBarHideOnScroll by viewModel.topBarHideOnScroll.collectAsStateWithLifecycle()
+    val videoCardStyle by viewModel.videoCardStyle.collectAsStateWithLifecycle()
+    val thumbnailSize by viewModel.thumbnailSize.collectAsStateWithLifecycle()
     val groupBadges by viewModel.groupBadges.collectAsStateWithLifecycle()
     val cardLikeButtons by viewModel.cardLikeButtons.collectAsStateWithLifecycle()
     val cardMarkWatched by viewModel.cardMarkWatched.collectAsStateWithLifecycle()
@@ -82,6 +94,7 @@ internal fun AppearanceScreen(
     var showIconDialog by rememberSaveable { mutableStateOf(false) }
     var showInterfaceDialog by rememberSaveable { mutableStateOf(false) }
     var showNewSettingsDialog by rememberSaveable { mutableStateOf(false) }
+    var showLoadingAnimationDialog by rememberSaveable { mutableStateOf(false) }
     val highlightNewSettings by viewModel.newSettingsHighlight.collectAsStateWithLifecycle()
 
     val themeSummary =
@@ -113,6 +126,18 @@ internal fun AppearanceScreen(
                 columns.fixedCount?.toString() ?: stringResource(R.string.content_settings_home_columns_auto),
             )
         }
+    val cardStyleOptions =
+        listOf(
+            FlowToggleOption(VideoCardStyle.ROUNDED, stringResource(R.string.settings_video_card_style_rounded)),
+            FlowToggleOption(VideoCardStyle.FULL_WIDTH, stringResource(R.string.settings_video_card_style_full_width)),
+        )
+    val thumbnailSizeOptions =
+        listOf(
+            FlowToggleOption(ThumbnailSize.DEFAULT, stringResource(R.string.settings_thumbnail_size_default)),
+            FlowToggleOption(ThumbnailSize.SMALL, stringResource(R.string.settings_thumbnail_size_small)),
+        )
+    val cardColourOptions =
+        PlaylistCardColour.entries.map { colour -> FlowToggleOption(colour, stringResource(playlistCardColourLabel(colour))) }
     val artworkOptions =
         listOf(
             FlowToggleOption(GridItemSize.BIG, stringResource(R.string.content_settings_grid_big_title)),
@@ -158,11 +183,24 @@ internal fun AppearanceScreen(
                 viewModel::setSkeletonGradient,
                 icon = Icons.Outlined.Gradient,
             )
+            choice(AppearanceIndex.loadingAnimation, onClick = { showLoadingAnimationDialog = true }, icon = Icons.Outlined.Animation) {
+                val animation by viewModel.loadingAnimation.collectAsStateWithLifecycle()
+                stringResource(loadingAnimationLabel(animation))
+            }
+            if (backdropBlurSupported) {
+                switch(AppearanceIndex.barBlur, viewModel.barBlur, viewModel::setBarBlur, icon = Icons.Outlined.BlurOn)
+            }
             switch(
                 AppearanceIndex.marquee,
                 viewModel.marqueeEnabled,
                 viewModel::setMarqueeEnabled,
                 icon = Icons.Outlined.TextRotationNone,
+            )
+            switch(
+                AppearanceIndex.keepAnimations,
+                viewModel.keepAnimations,
+                viewModel::setKeepAnimations,
+                icon = Icons.Outlined.MotionPhotosOn,
             )
             switch(
                 AppearanceIndex.classicLoadingIndicator,
@@ -186,8 +224,8 @@ internal fun AppearanceScreen(
             )
             if (highlightNewSettings) {
                 choice(AppearanceIndex.highlightNewSettingsDays, onClick = { showNewSettingsDialog = true }, icon = Icons.Outlined.Timer) {
-                    val days by viewModel.newSettingsDays.collectAsStateWithLifecycle()
-                    newSettingsDaysLabel(days)
+                    val hours by viewModel.newSettingsHours.collectAsStateWithLifecycle()
+                    newSettingsWindowLabel(hours)
                 }
             }
         }
@@ -199,6 +237,15 @@ internal fun AppearanceScreen(
             toggleGroup(AppearanceIndex.musicArtworkSize, artworkOptions, gridItemSize, viewModel::setGridItemSize)
             switch(AppearanceIndex.libraryPreviews, libraryPreviews, viewModel::setLibraryPreviews)
             switch(AppearanceIndex.separatePlaylists, separatePlaylists, viewModel::setSeparatePlaylists)
+            switch(AppearanceIndex.playlistCards, playlistCards, viewModel::setPlaylistCards)
+            if (playlistCards) {
+                toggleGroup(
+                    AppearanceIndex.playlistCardColour,
+                    cardColourOptions,
+                    viewModel.playlistCardColour,
+                    viewModel::setPlaylistCardColour,
+                )
+            }
             switch(AppearanceIndex.appLogo, appLogo, viewModel::setAppLogo)
             switch(AppearanceIndex.topBarProfile, topBarProfile, viewModel::setTopBarProfile)
             switch(
@@ -207,12 +254,16 @@ internal fun AppearanceScreen(
                 viewModel::setSettingsInProfileMenu,
                 enabled = topBarProfile,
             )
+            switch(AppearanceIndex.topBarNotifications, viewModel.topBarNotifications, viewModel::setTopBarNotifications)
+            switch(AppearanceIndex.topBarHideOnScroll, topBarHideOnScroll, viewModel::setTopBarHideOnScroll)
+            toggleGroup(AppearanceIndex.videoCardStyle, cardStyleOptions, videoCardStyle, viewModel::setVideoCardStyle)
             switch(AppearanceIndex.groupBadges, groupBadges, viewModel::setGroupBadges)
         }
         group(key = "appearance.cards", header = R.string.settings_section_video_cards) {
             switch(AppearanceIndex.cardLikeButtons, cardLikeButtons, viewModel::setCardLikeButtons)
             switch(AppearanceIndex.cardWatchProgress, viewModel.cardWatchProgress, viewModel::setCardWatchProgress)
             switch(AppearanceIndex.cardMarkWatched, cardMarkWatched, viewModel::setCardMarkWatched)
+            toggleGroup(AppearanceIndex.thumbnailSize, thumbnailSizeOptions, thumbnailSize, viewModel::setThumbnailSize)
         }
         group(key = "appearance.more", header = R.string.settings_section_more) {
             listOf(
@@ -238,13 +289,24 @@ internal fun AppearanceScreen(
     }
 
     if (showNewSettingsDialog) {
-        val days by viewModel.newSettingsDays.collectAsStateWithLifecycle()
+        val hours by viewModel.newSettingsHours.collectAsStateWithLifecycle()
         FlowChoiceDialog(
             title = stringResource(R.string.settings_highlight_new_days_title),
-            options = NewSettingsPolicy.DAY_OPTIONS.map { FlowChoice(it, newSettingsDaysLabel(it)) },
-            selected = days,
-            onSelect = viewModel::setNewSettingsDays,
+            options = NewSettingsPolicy.HOUR_OPTIONS.map { FlowChoice(it, newSettingsWindowLabel(it)) },
+            selected = hours,
+            onSelect = viewModel::setNewSettingsHours,
             onDismiss = { showNewSettingsDialog = false },
+        )
+    }
+
+    if (showLoadingAnimationDialog) {
+        val animation by viewModel.loadingAnimation.collectAsStateWithLifecycle()
+        FlowChoiceDialog(
+            title = stringResource(R.string.settings_loading_animation_title),
+            options = LoadingAnimation.entries.map { FlowChoice(it, stringResource(loadingAnimationLabel(it))) },
+            selected = animation,
+            onSelect = viewModel::setLoadingAnimation,
+            onDismiss = { showLoadingAnimationDialog = false },
         )
     }
 
@@ -263,21 +325,15 @@ internal fun AppearanceScreen(
 }
 
 @Composable
-private fun newSettingsDaysLabel(days: Int): String = pluralStringResource(R.plurals.settings_highlight_new_days, days, days)
-
-private fun interfaceModeLabel(mode: AppUiMode): Int =
-    when (mode) {
-        AppUiMode.AUTOMATIC -> R.string.interface_mode_automatic
-        AppUiMode.MOBILE -> R.string.interface_mode_mobile
-        AppUiMode.TV -> R.string.interface_mode_tv
+private fun newSettingsWindowLabel(hours: Int): String =
+    if (hours % HOURS_PER_DAY == 0) {
+        val days = hours / HOURS_PER_DAY
+        pluralStringResource(R.plurals.settings_highlight_new_days, days, days)
+    } else {
+        pluralStringResource(R.plurals.settings_highlight_new_hours, hours, hours)
     }
 
-private fun interfaceModeSummary(mode: AppUiMode): Int =
-    when (mode) {
-        AppUiMode.AUTOMATIC -> R.string.interface_mode_automatic_summary
-        AppUiMode.MOBILE -> R.string.interface_mode_mobile_summary
-        AppUiMode.TV -> R.string.interface_mode_tv_summary
-    }
+private const val HOURS_PER_DAY = 24
 
 @Composable
 private fun fontLabel(font: AppFontSelection): String =

@@ -7,52 +7,45 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.HighQuality
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.NotInterested
-import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.model.ShortVideo
 import io.github.aedev.flow.data.shorts.ShortVideoQuality
+import io.github.aedev.flow.player.shorts.ShortsCaptionChoice
+import io.github.aedev.flow.player.shorts.ShortsCaptionState
 import io.github.aedev.flow.player.shorts.ShortsPlayerPool
+import io.github.aedev.flow.player.state.SubtitleOption
 import io.github.aedev.flow.player.stream.VideoCodecUtils
 import io.github.aedev.flow.ui.components.shared.FlowBottomSheet
-import io.github.aedev.flow.ui.components.shared.FlowNavRow
 import io.github.aedev.flow.ui.components.shared.FlowRowGroup
-import io.github.aedev.flow.ui.components.shared.FlowSectionHeader
 import io.github.aedev.flow.ui.components.shared.FlowSheetHeader
 import io.github.aedev.flow.ui.components.shared.FlowSpinner
-import io.github.aedev.flow.ui.components.shared.FlowSwitchRow
 import io.github.aedev.flow.ui.components.shared.MediaAudioTrackRow
 import io.github.aedev.flow.ui.components.shared.MediaPlaybackSpeedPicker
 import io.github.aedev.flow.ui.components.shared.audioTrackBitrateLabel
 import io.github.aedev.flow.ui.components.shared.audioTrackFallbackLabel
 import io.github.aedev.flow.ui.components.shared.defaultSheetExpandedHeight
 import io.github.aedev.flow.ui.components.shared.flowRowGroupShape
-import io.github.aedev.flow.ui.components.shared.playbackSpeedLabel
 import io.github.aedev.flow.ui.components.shared.rememberFlowBottomSheetState
 import io.github.aedev.flow.ui.components.videoplayer.settings.PlayerSettingsQualityPage
+import io.github.aedev.flow.ui.components.videoplayer.settings.PlayerSettingsSubtitlesPage
+import io.github.aedev.flow.ui.components.videoplayer.subtitle.SubtitleCustomizer
 import io.github.aedev.flow.ui.screens.shorts.ShortsViewModel
 import kotlinx.coroutines.launch
 
@@ -61,7 +54,6 @@ private val HeaderContentPadding = PaddingValues(start = 20.dp, end = 8.dp, top 
 private val LoadingPadding = 32.dp
 private val EmptyPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)
 private const val HEADER_DIVIDER_ALPHA = 0.4f
-private const val THIS_SHORT_ROWS = 4
 
 /**
  * The reel's settings: the same paged sheet the video player uses, one instance whose pages swap in
@@ -79,6 +71,7 @@ internal fun ShortsSettingsSheet(
     onNotInterested: () -> Unit,
     onBlockChannel: () -> Unit,
     onDownload: () -> Unit,
+    onDescription: () -> Unit,
     onDismiss: () -> Unit,
     expandedHeight: Dp? = null,
     onSheetProgressChange: (Float) -> Unit = {},
@@ -93,9 +86,25 @@ internal fun ShortsSettingsSheet(
             ShortsSettingsPage.Main -> stringResource(R.string.cd_more_options)
             ShortsSettingsPage.Quality -> stringResource(R.string.shorts_quality)
             ShortsSettingsPage.Speed -> stringResource(R.string.shorts_playback_speed)
+            ShortsSettingsPage.PlaybackMode -> stringResource(R.string.shorts_playback_mode)
             ShortsSettingsPage.Audio -> stringResource(R.string.shorts_audio_track)
+            ShortsSettingsPage.Captions -> stringResource(R.string.captions)
+            ShortsSettingsPage.CaptionStyle -> stringResource(R.string.subtitle_style)
         }
-    val backPage = ShortsSettingsPage.Main.takeIf { state.page != ShortsSettingsPage.Main }
+    val backPage =
+        when (state.page) {
+            ShortsSettingsPage.Main -> null
+            ShortsSettingsPage.CaptionStyle -> ShortsSettingsPage.Captions
+            else -> ShortsSettingsPage.Main
+        }
+    val captionState by playerPool.captionState.collectAsState()
+    val captions = captionState.takeIf { it.videoId == short.id } ?: ShortsCaptionState()
+
+    fun pickCaption(option: SubtitleOption?) {
+        playerPool.selectCaption(option?.url)
+        scope.launch { playerPreferences.setShortsCaptions(ShortsCaptionChoice.stored(option)) }
+        sheetState.dismiss()
+    }
 
     fun withStreams(block: suspend () -> Unit) {
         if (state.isLoadingStreams) return
@@ -180,9 +189,13 @@ internal fun ShortsSettingsSheet(
                             sheetState.dismiss(onBlockChannel)
                         },
                         onDownload = { sheetState.dismiss(onDownload) },
+                        onDescription = { sheetState.dismiss(onDescription) },
                         onQuality = ::openQuality,
                         onSpeed = { state.page = ShortsSettingsPage.Speed },
+                        onPlaybackMode = { state.page = ShortsSettingsPage.PlaybackMode },
                         onAudio = ::openAudio,
+                        captionLabel = captions.selected?.label ?: stringResource(R.string.off),
+                        onCaptions = { state.page = ShortsSettingsPage.Captions },
                         onAmbientModeToggle = { enabled -> scope.launch { playerPreferences.setVideoAmbientModeEnabled(enabled) } },
                     )
                 }
@@ -215,15 +228,39 @@ internal fun ShortsSettingsSheet(
                     )
                 }
 
+                ShortsSettingsPage.PlaybackMode -> {
+                    ShortsPlaybackModePage(
+                        mode = settings.playbackMode,
+                        seconds = settings.autoScrollSeconds,
+                        onMode = { mode -> scope.launch { playerPreferences.setShortsPlaybackMode(mode) } },
+                        onSeconds = { seconds -> scope.launch { playerPreferences.setShortsAutoScrollSeconds(seconds) } },
+                    )
+                }
+
                 ShortsSettingsPage.Audio -> {
                     ShortsAudioPage(
                         state = state,
                         onTrackSelected = { index ->
                             val track = state.availableAudioTracks[index]
-                            playerPool.reloadWithAudioUrl(pageIndex, short.id, track.url, track.dashManifest)
+                            playerPool.reloadWithAudioUrl(pageIndex, short.id, track.url, track.dashManifest, track.loudnessGainDb)
                             state.selectedAudioIndex = index
                             sheetState.dismiss()
                         },
+                    )
+                }
+
+                ShortsSettingsPage.Captions -> {
+                    ShortsCaptionsPage(
+                        captions = captions,
+                        onPick = ::pickCaption,
+                        onStyle = { state.page = ShortsSettingsPage.CaptionStyle },
+                    )
+                }
+
+                ShortsSettingsPage.CaptionStyle -> {
+                    SubtitleCustomizer(
+                        currentStyle = settings.subtitleStyle,
+                        onStyleChange = { style -> scope.launch { playerPreferences.setSubtitleStyle(style) } },
                     )
                 }
             }
@@ -232,87 +269,27 @@ internal fun ShortsSettingsSheet(
 }
 
 @Composable
-private fun ShortsSettingsMainPage(
-    settings: ShortsReelSettings,
-    onWantMore: () -> Unit,
-    onNotInterested: () -> Unit,
-    onBlockChannel: () -> Unit,
-    onDownload: () -> Unit,
-    onQuality: () -> Unit,
-    onSpeed: () -> Unit,
-    onAudio: () -> Unit,
-    onAmbientModeToggle: (Boolean) -> Unit,
+private fun ShortsCaptionsPage(
+    captions: ShortsCaptionState,
+    onPick: (SubtitleOption?) -> Unit,
+    onStyle: () -> Unit,
 ) {
-    FlowSectionHeader(stringResource(R.string.shorts_settings_this_short))
-    FlowRowGroup {
-        FlowNavRow(
-            leadingIcon = Icons.Rounded.ThumbUp,
-            title = stringResource(R.string.action_want_more),
-            shape = flowRowGroupShape(0, THIS_SHORT_ROWS),
-            onClick = onWantMore,
-        )
-        FlowNavRow(
-            leadingIcon = Icons.Rounded.NotInterested,
-            title = stringResource(R.string.action_not_interested),
-            shape = flowRowGroupShape(1, THIS_SHORT_ROWS),
-            onClick = onNotInterested,
-        )
-        FlowNavRow(
-            leadingIcon = Icons.Rounded.Block,
-            title = stringResource(R.string.dont_show_channel),
-            supportingText = stringResource(R.string.dont_show_channel_desc),
-            shape = flowRowGroupShape(2, THIS_SHORT_ROWS),
-            onClick = onBlockChannel,
-        )
-        FlowNavRow(
-            leadingIcon = Icons.Filled.Download,
-            title = stringResource(R.string.download_video),
-            shape = flowRowGroupShape(3, THIS_SHORT_ROWS),
-            onClick = onDownload,
+    if (captions.options.isEmpty()) {
+        Text(
+            text = stringResource(R.string.shorts_no_captions),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(EmptyPadding),
         )
     }
-
-    FlowSectionHeader(stringResource(R.string.video))
-    FlowRowGroup {
-        FlowNavRow(
-            leadingIcon = Icons.Filled.HighQuality,
-            title = stringResource(R.string.shorts_quality),
-            shape = flowRowGroupShape(0, 1),
-            onClick = onQuality,
-        )
-    }
-
-    FlowSectionHeader(stringResource(R.string.playback_header))
-    FlowRowGroup {
-        FlowNavRow(
-            leadingIcon = Icons.Filled.Speed,
-            title = stringResource(R.string.shorts_playback_speed),
-            trailingText = playbackSpeedLabel(settings.playbackSpeed),
-            shape = flowRowGroupShape(0, 1),
-            onClick = onSpeed,
-        )
-    }
-
-    FlowSectionHeader(stringResource(R.string.audio_settings_title))
-    FlowRowGroup {
-        FlowNavRow(
-            leadingIcon = Icons.Filled.AudioFile,
-            title = stringResource(R.string.shorts_audio_track),
-            shape = flowRowGroupShape(0, 1),
-            onClick = onAudio,
-        )
-    }
-
-    FlowSectionHeader(stringResource(R.string.player_settings_display))
-    FlowRowGroup {
-        FlowSwitchRow(
-            leadingIcon = ImageVector.vectorResource(R.drawable.ic_ambient_mode),
-            title = stringResource(R.string.player_settings_ambient_mode),
-            checked = settings.ambientModeEnabled,
-            shape = flowRowGroupShape(0, 1),
-            onCheckedChange = onAmbientModeToggle,
-        )
-    }
+    PlayerSettingsSubtitlesPage(
+        availableSubtitles = captions.options,
+        selectedSubtitleUrl = captions.selected?.url,
+        subtitlesEnabled = captions.selected != null,
+        onSubtitleSelected = { index -> onPick(captions.options[index]) },
+        onDisableSubtitles = { onPick(null) },
+        onShowStyleCustomizer = onStyle,
+    )
 }
 
 @Composable

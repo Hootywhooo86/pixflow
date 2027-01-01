@@ -32,8 +32,9 @@ fun TvMusicNowPlaying(
             backdrop = appearance.backdrop,
             backgroundStyle = appearance.backgroundStyle,
             hideArtwork = appearance.hideArtwork,
-            sleepTimerButton = appearance.sleepTimerButton,
+            rowButtons = appearance.rowButtons,
             controlScheme = appearance.controlScheme,
+            keepScreenOn = appearance.keepScreenOn,
         )
     }
 }

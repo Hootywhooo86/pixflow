@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.aedev.flow.data.local.dao.WatchHistoryDao
 import io.github.aedev.flow.data.local.dao.WatchProgress
+import io.github.aedev.flow.data.local.dao.WatchProgressFingerprint
 import io.github.aedev.flow.data.local.entity.WatchHistoryEntity
 import io.github.aedev.flow.data.localmedia.LocalMediaIds
 import io.github.aedev.flow.data.profile.StoreScope
@@ -18,7 +19,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -44,13 +48,37 @@ class ViewHistory private constructor(
     private val database = AppDatabase.profile(context)
     private val dao = database.watchHistoryDao()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val historyChanges = MutableSharedFlow<HistoryChange>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /**
+     * The rows each write here touched, emitted after the write lands. Writers outside this class
+     * (sync, import enrichment) are not announced; [WatchProgressStore] catches those through
+     * [progressFingerprint].
+     */
+    val changes: Flow<HistoryChange> = historyChanges.asSharedFlow()
+
+    private val opened = OpenedStamps()
+
+    /** When Flow last played [videoId], where [recordAtMs] is the time on its history row. */
+    fun playedAtMs(
+        videoId: String,
+        recordAtMs: Long?,
+    ): Long? = opened.playedAtMs(videoId, recordAtMs)
+
+    private fun announce(videoId: String) {
+        historyChanges.tryEmit(HistoryChange.Rows(setOf(videoId)))
+    }
+
+    private fun announceAll() {
+        historyChanges.tryEmit(HistoryChange.All)
+    }
 
     companion object {
         private const val TAG = "ViewHistory"
         private const val WATCH_HISTORY_TABLE = "watch_history"
 
         // Below SQLite's bound-variable limit on every Android version.
-        private const val UNPLAYED_DELETE_BATCH = 500
+        private const val ID_BATCH = 500
 
         @Volatile
         private var instance: ViewHistory? = null
@@ -103,6 +131,7 @@ class ViewHistory private constructor(
         if (PlayerPreferences(context).isWatchHistorySavingBlocked()) return
 
         val thumbnail = if (isLocal) thumbnailUrl else ThumbnailUrlResolver.normalizeVideoThumbnail(videoId, thumbnailUrl)
+        opened.played(videoId)
         dao.upsert(
             WatchHistoryEntity(
                 videoId = videoId,
@@ -118,6 +147,7 @@ class ViewHistory private constructor(
                 isLocal = isLocal,
             ),
         )
+        announce(videoId)
     }
 
     /**
@@ -130,12 +160,15 @@ class ViewHistory private constructor(
     ) {
         if (durationMs <= 0L) return
         if (PlayerPreferences(context).isWatchHistorySavingBlocked()) return
+        opened.played(videoId)
         dao.markCompleted(videoId, durationMs)
+        announce(videoId)
     }
 
     /** Clears playback progress for [videoId]. The history row stays; the card stops reading as watched. */
     suspend fun clearProgress(videoId: String) {
         dao.clearProgress(videoId)
+        announce(videoId)
     }
 
     suspend fun getSavedPosition(videoId: String): Long = dao.getPosition(videoId) ?: 0L
@@ -154,7 +187,7 @@ class ViewHistory private constructor(
     ) = savePlaybackPosition(
         videoId = videoId,
         position = dao.getPosition(videoId) ?: 0L,
-        duration = duration,
+        duration = duration.takeIf { it > 0L } ?: dao.getDuration(videoId) ?: 0L,
         title = title,
         thumbnailUrl = thumbnailUrl,
         channelName = channelName,
@@ -173,7 +206,10 @@ class ViewHistory private constructor(
         channelName: String,
     ) {
         if (PlayerPreferences(context).isWatchHistorySavingBlocked()) return
-        if (dao.updateProgress(videoId, position, duration) > 0) return
+        if (dao.updateProgress(videoId, position, duration) > 0) {
+            announce(videoId)
+            return
+        }
         savePlaybackPosition(videoId, position, duration, title, thumbnailUrl, channelName, isMusic = true)
     }
 
@@ -194,6 +230,7 @@ class ViewHistory private constructor(
         if (PlayerPreferences(context).isWatchHistorySavingBlocked()) return
 
         val thumbnail = ThumbnailUrlResolver.normalizeVideoThumbnail(videoId, thumbnailUrl)
+        opened.opening(videoId) { dao.getEntry(videoId).first()?.timestamp }
         val existingPosition = dao.getPosition(videoId) ?: 0L // preserve saved progress
         // Opening a video before its stream resolves passes no duration, and taking that 0 would
         // erase the length a real playback save had recorded — leaving a row with a position but
@@ -216,6 +253,7 @@ class ViewHistory private constructor(
                 isLocal = LocalMediaIds.isLocal(videoId),
             ),
         )
+        announce(videoId)
     }
 
     /**
@@ -225,49 +263,43 @@ class ViewHistory private constructor(
      */
     suspend fun bulkSaveHistoryEntries(entries: List<VideoHistoryEntry>) {
         if (entries.isEmpty()) return
-        val entities =
-            entries.map { entry ->
-                WatchHistoryEntity(
-                    videoId = entry.videoId,
-                    position = entry.position,
-                    duration = entry.duration,
-                    timestamp = entry.timestamp,
-                    title = entry.title,
-                    thumbnailUrl = ThumbnailUrlResolver.normalizeVideoThumbnail(entry.videoId, entry.thumbnailUrl),
-                    channelName = entry.channelName,
-                    channelId = entry.channelId,
-                    isMusic = entry.isMusic,
-                    isShort = entry.isShort,
-                )
-            }
-        dao.insertAll(entities)
+        dao.insertAll(entries.map { it.toEntity() })
+        announceAll()
+    }
+
+    /** Puts [entry] back exactly as it was, over whatever the row holds now. */
+    suspend fun restoreEntry(entry: VideoHistoryEntry) {
+        dao.upsertAll(listOf(entry.toEntity()))
+        announce(entry.videoId)
     }
 
     suspend fun clearVideoHistory(videoId: String) {
         dao.deleteEntry(videoId)
+        PlayerPreferences(context).updateMusicPodcasts { it.withoutEpisode(videoId) }
+        announce(videoId)
     }
 
     /** Removes [videoIds] from history where they were only imported, never played; returns how many went. */
     suspend fun removeUnplayedEntries(videoIds: Collection<String>): Int =
-        videoIds.chunked(UNPLAYED_DELETE_BATCH).sumOf { dao.deleteUnplayed(it) }
-
-    /**
-     * Marks the given video as fully watched (position = duration) so it no longer
-     * appears in the continue-watching mini-player popup on the next app launch.
-     */
-    suspend fun markAsWatched(videoId: String) {
-        dao.markAsWatched(videoId)
-    }
+        videoIds.chunked(ID_BATCH).sumOf { dao.deleteUnplayed(it) }.also { removed ->
+            if (removed > 0) announceAll()
+        }
 
     suspend fun clearAllHistory() {
         dao.clearAll()
+        PlayerPreferences(context).updateMusicPodcasts { it.copy(episodes = emptyMap()) }
+        announceAll()
     }
 
     suspend fun clearShortsHistory() {
         dao.clearShorts()
+        announceAll()
     }
 
     // ── Reads ────────────────────────────────────────────────────────────────
+
+    /** When the first video still in the history was watched, or null when it is empty. */
+    suspend fun oldestTimestamp(): Long? = dao.oldestTimestamp()
 
     fun getPlaybackPosition(videoId: String): Flow<Long> = dao.getEntry(videoId).map { it?.position ?: 0L }
 
@@ -288,17 +320,41 @@ class ViewHistory private constructor(
     /** Plays of files on the device, newest first: their progress and when they were last played. */
     fun getLocalHistoryFlow(): Flow<List<VideoHistoryEntry>> = observeHistory(isLocal = 1)
 
-    /** Position and duration of every entry, for progress bars. */
-    fun getAllWatchProgress(): Flow<List<WatchProgress>> = observe { dao.readProgress() }
+    /** Position and duration of every entry, a page at a time. Readers that stay subscribed go through [WatchProgressStore]. */
+    suspend fun forEachProgressPage(onPage: (List<WatchProgress>) -> Unit) = dao.forEachProgressPage(onPage)
 
-    /** Position and duration of every video (non-music, non-local) entry, for watched checks. */
-    fun getVideoWatchProgress(): Flow<List<WatchProgress>> = observe { dao.readProgress(isMusic = 0, isLocal = 0) }
+    /** Progress rows for [videoIds]; an id without a row is absent. */
+    suspend fun readProgressRows(videoIds: Collection<String>): List<WatchProgress> =
+        videoIds.chunked(ID_BATCH).flatMap { dao.getProgressRows(it) }
+
+    suspend fun progressFingerprint(): WatchProgressFingerprint = dao.progressFingerprint()
+
+    /** Full entries for [videoIds], in no particular order. */
+    suspend fun getEntries(videoIds: Collection<String>): List<VideoHistoryEntry> =
+        videoIds.chunked(ID_BATCH).flatMap { chunk -> dao.getEntries(chunk).map { it.toDomain() } }
+
+    /** Fires once on collection and after every change to the table, whoever made it. */
+    fun invalidations(): Flow<Unit> = database.invalidationTracker.createFlow(WATCH_HISTORY_TABLE).map { }
 
     /** The latest [limit] video entries, newest first, without reading the rest of the table. */
     suspend fun getRecentVideoHistory(
         limit: Int,
         includeShorts: Boolean,
     ): List<VideoHistoryEntry> = dao.getRecentVideoHistory(limit, includeShorts).map { it.toDomain() }
+
+    /** The latest [limit] regular videos of known length, newest first: a row without one cannot say how much was watched. */
+    suspend fun getRecentTimedVideoHistory(limit: Int): List<VideoHistoryEntry> =
+        dao.getRecentTimedVideoHistory(limit).map { it.toDomain() }
+
+    /** The latest [limit] Shorts, newest first, without reading the rest of the table. */
+    suspend fun getRecentShorts(limit: Int): List<VideoHistoryEntry> = dao.getRecentShorts(limit).map { it.toDomain() }
+
+    /** The YouTube Shorts among [videoIds], in no particular order. */
+    suspend fun getShortEntries(videoIds: Collection<String>): List<VideoHistoryEntry> =
+        videoIds.chunked(ID_BATCH).flatMap { chunk -> dao.getShortEntries(chunk).map { it.toDomain() } }
+
+    /** Progress of every entry of any kind last touched at or after [sinceMs]. */
+    suspend fun getProgressSince(sinceMs: Long): List<WatchProgress> = dao.getProgressSince(sinceMs)
 
     /** [getRecentVideoHistory], read again whenever the history table changes. */
     fun observeRecentVideoHistory(
@@ -378,6 +434,7 @@ class ViewHistory private constructor(
                 }
             }
             if (batch.isNotEmpty()) dao.insertAll(batch)
+            announceAll()
 
             context.viewHistoryDataStore.edit { it.clear() }
             Log.i(TAG, "DataStore → Room migration complete (${videoIds.size} entries)")
@@ -403,3 +460,17 @@ data class VideoHistoryEntry(
     val progressPercentage: Float
         get() = if (duration > 0) (position.toFloat() / duration.toFloat()) * 100f else 0f
 }
+
+internal fun VideoHistoryEntry.toEntity() =
+    WatchHistoryEntity(
+        videoId = videoId,
+        position = position,
+        duration = duration,
+        timestamp = timestamp,
+        title = title,
+        thumbnailUrl = ThumbnailUrlResolver.normalizeVideoThumbnail(videoId, thumbnailUrl),
+        channelName = channelName,
+        channelId = channelId,
+        isMusic = isMusic,
+        isShort = isShort,
+    )

@@ -3,6 +3,7 @@ package io.github.aedev.flow.data.music.artwork
 import io.github.aedev.flow.data.music.model.MusicTrack
 import io.github.aedev.flow.data.music.model.musicArtistKey
 import io.github.aedev.flow.data.music.model.musicBaseTitle
+import io.github.aedev.flow.data.music.model.musicRecordingKey
 import io.github.aedev.flow.data.music.model.musicTitleKey
 import io.github.aedev.flow.innertube.models.SongItem
 import io.github.aedev.flow.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_ATV
@@ -21,6 +22,21 @@ internal data class ArtworkAnswer(
     fun loop(): AnimatedLoop? = AnimatedLoop(animated, animatedVertical).takeIf { it.square != null || it.tall != null }
 }
 
+/** What the artwork service answers for a Canvas: the Spotify song it matched and, when it has one, the video. */
+@Serializable
+internal data class CanvasAnswer(
+    val trackId: String? = null,
+    val videoUrl: String? = null,
+    val error: String? = null,
+) {
+    /** The service found the song on Spotify, whether or not it has a Canvas. */
+    val matched: Boolean get() = trackId != null
+
+    fun loop(): AnimatedLoop? = videoUrl?.takeIf { it.startsWith(CANVAS_SCHEME) }?.let(AnimatedLoop::canvas)
+}
+
+private const val CANVAS_SCHEME = "https://"
+
 /** What Apple's public catalogue search answers: the songs found and the release each is on. */
 @Serializable
 internal data class CatalogSearch(
@@ -35,15 +51,38 @@ internal data class CatalogSong(
     val collectionName: String? = null,
     val collectionArtistName: String? = null,
     val trackCount: Int = 0,
+    val releaseDate: String? = null,
+    val artworkUrl100: String? = null,
 )
 
-/** An album's loops: the square one, and the 3:4 one cut for a tall screen. Either can be missing. */
+/**
+ * An album's loops: the square one, and the 3:4 one cut for a tall screen. Either can be missing. A
+ * Canvas is one portrait MP4 that plays in every space, cropped to it, and so are a music video's clips.
+ */
 internal data class AnimatedLoop(
     val square: String?,
     val tall: String?,
+    val isCanvas: Boolean = false,
+    val musicVideo: MusicVideoLoop? = null,
 ) {
     /** The loop for the space it plays in. A tall space takes the square loop when it is all there is. */
     fun urlFor(tallSpace: Boolean): String? = if (tallSpace) tall ?: square else square
+
+    companion object {
+        fun canvas(url: String) = AnimatedLoop(square = url, tall = url, isCanvas = true)
+
+        fun musicVideo(loop: MusicVideoLoop) = AnimatedLoop(square = loop.url, tall = loop.url, musicVideo = loop)
+    }
+}
+
+/** One loop to play: an Apple loop is an HLS playlist, a Canvas a single MP4, a music video its clips. */
+internal data class LoopVideo(
+    val url: String,
+    val isCanvas: Boolean,
+    val musicVideo: MusicVideoLoop? = null,
+) {
+    /** A Canvas or a music video comes in one size, which no quality setting picks from. */
+    val hasOneSize: Boolean get() = isCanvas || musicVideo != null
 }
 
 /** A loop and the song it was looked up for, so it can never show on another song. */
@@ -51,10 +90,16 @@ internal class LoadedLoop(
     private val videoId: String,
     private val loop: AnimatedLoop,
 ) {
-    fun urlFor(
+    val isMusicVideo: Boolean get() = loop.musicVideo != null
+
+    fun videoFor(
         currentVideoId: String?,
         tallSpace: Boolean,
-    ): String? = loop.urlFor(tallSpace).takeIf { videoId == currentVideoId }
+    ): LoopVideo? =
+        loop
+            .urlFor(tallSpace)
+            ?.takeIf { videoId == currentVideoId }
+            ?.let { LoopVideo(it, loop.isCanvas, loop.musicVideo) }
 }
 
 /**
@@ -99,6 +144,33 @@ internal object AnimatedArtworkLookup {
         return "${musicArtistKey(artist(track))}|${musicTitleKey(release)}"
     }
 
+    /** A Canvas belongs to one recording, so a remix or other version of the song is kept apart from it (#2816). */
+    fun canvasKey(track: MusicTrack): String = "$CANVAS_KEY_PREFIX${musicArtistKey(artist(track))}|${musicRecordingKey(track.title)}"
+
+    /** The song as it shows here: the service does its own matching, and a full title keeps a remix from matching the original. */
+    fun canvasParams(track: MusicTrack): Map<String, String> =
+        buildMap {
+            put("s", track.title)
+            put("a", artist(track).removeSuffix(TOPIC_SUFFIX).trim())
+            track.album.takeIf(String::isNotBlank)?.let { put("al", it) }
+            track.duration.takeIf { it > 0 }?.let { put("d", it.toString()) }
+        }
+
+    /** [row] under the words a listener typed, keeping its length, which the Canvas service matches on. */
+    fun asSearched(
+        row: MusicTrack,
+        words: ArtworkWords,
+    ): MusicTrack = row.copy(title = words.title, artist = words.artist, artists = emptyList(), album = words.album)
+
+    /** A release is one entry whoever picked it; searched words answer for the song's length too. */
+    fun pickKey(
+        row: MusicTrack,
+        pick: ArtworkPick,
+    ): String {
+        val words = pick.words ?: return "$PICK_KEY_PREFIX${pick.id}"
+        return "$PICK_KEY_PREFIX${words.artist}/${words.title}/${words.album}/${row.duration}"
+    }
+
     fun accepts(
         track: MusicTrack,
         answer: ArtworkAnswer,
@@ -108,6 +180,41 @@ internal object AnimatedArtworkLookup {
         val artists = credited(track)
         return musicTitleKey(name, artists) == musicTitleKey(track.title, artists) &&
             musicArtistKey(artist).contains(musicArtistKey(artist(track)))
+    }
+
+    /**
+     * Whether [title] is the same song and [artists] name anyone [track] credits, whoever comes first. Film songs
+     * often credit all their singers in one name, so names are compared one by one, and a singer can be credited
+     * by the title alone, as in "(feat. Tulsi Kumar)" (#2968).
+     */
+    fun sharesArtist(
+        track: MusicTrack,
+        title: String,
+        artists: List<String>,
+    ): Boolean {
+        val credited = credited(track)
+        if (musicTitleKey(title, credited) != musicTitleKey(track.title, credited)) return false
+        return (nameKeys(credited + featured(track.title)) intersect nameKeys(artists + featured(title))).isNotEmpty() ||
+            accepts(track, ArtworkAnswer(title, artists.joinToString()))
+    }
+
+    private fun featured(title: String): List<String> = FEATURED.findAll(title).map { it.groupValues[1] }.toList()
+
+    private fun nameKeys(artists: List<String>): Set<String> =
+        artists
+            .flatMap { it.split(ARTIST_SEPARATOR) }
+            .map(::musicArtistKey)
+            .filter(String::isNotBlank)
+            .toSet()
+
+    /**
+     * What to search for, in turn, when looking for [track]'s video: with its artist, then with its
+     * album, which finds a video under other credits, then by its title alone.
+     */
+    fun videoSearches(track: MusicTrack): List<String> {
+        val title = musicBaseTitle(track.title)
+        val album = musicBaseTitle(withKnownAlbum(track).album)
+        return listOf(songSearch(track), "$title $album".trim(), title).distinct()
     }
 
     fun songSearch(track: MusicTrack): String = "${musicBaseTitle(track.title)} ${artist(track).removeSuffix(TOPIC_SUFFIX).trim()}"
@@ -120,14 +227,32 @@ internal object AnimatedArtworkLookup {
         track: MusicTrack,
         rows: List<SongItem>,
     ): MusicTrack? =
-        rows
-            .firstOrNull { row ->
-                row.musicVideoType == MUSIC_VIDEO_TYPE_ATV &&
-                    row.album?.name?.isNotBlank() == true &&
-                    accepts(track, ArtworkAnswer(row.title, row.artists.joinToString { it.name }))
-            }?.let { row ->
-                track.copy(title = row.title, album = row.album?.name.orEmpty(), duration = row.duration ?: 0)
-            }
+        songRow(track, rows) { it.album?.name?.isNotBlank() == true }?.let { row ->
+            track.copy(title = row.title, album = row.album?.name.orEmpty(), duration = row.duration ?: 0)
+        }
+
+    /**
+     * [track] with the length of the first real song row in [rows] that is the same song by the same artist,
+     * and that row's album when [track] has none. Null when no row gives a length.
+     */
+    fun withLength(
+        track: MusicTrack,
+        rows: List<SongItem>,
+    ): MusicTrack? =
+        songRow(track, rows) { (it.duration ?: 0) > 0 }?.let { row ->
+            track.copy(duration = row.duration ?: 0, album = track.album.ifBlank { row.album?.name.orEmpty() })
+        }
+
+    private fun songRow(
+        track: MusicTrack,
+        rows: List<SongItem>,
+        usable: (SongItem) -> Boolean,
+    ): SongItem? =
+        rows.firstOrNull { row ->
+            row.musicVideoType == MUSIC_VIDEO_TYPE_ATV &&
+                usable(row) &&
+                accepts(track, ArtworkAnswer(row.title, row.artists.joinToString { it.name }))
+        }
 
     /**
      * The album ids worth asking about after [track]'s own album had no loop, best first. Only the
@@ -162,8 +287,15 @@ internal object AnimatedArtworkLookup {
             .toSet()
 
     private const val TOPIC_SUFFIX = " - Topic"
+
+    // Answers kept under the shorter title before #2816 may belong to another version, so they are never read.
+    private const val CANVAS_KEY_PREFIX = "song-canvas:"
+
+    private const val PICK_KEY_PREFIX = "pick:"
+
     private const val UNKNOWN_ALBUM = "Unknown Album"
     private val ARTIST_SEPARATOR = Regex("""\s*[,&]\s*""")
+    private val FEATURED = Regex("""\b(?:feat\.?|ft\.?|featuring)\s+([^()\[\]]+)""", RegexOption.IGNORE_CASE)
     private const val VARIOUS_ARTISTS = "Various Artists"
     private const val SINGLE_SUFFIX = "- Single"
     private const val MAX_OTHER_RELEASES = 2

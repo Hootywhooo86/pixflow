@@ -24,7 +24,7 @@ internal object AboutIndex {
     val changelog = entry("changelog", R.string.about_changelog, R.string.section_app, R.string.whats_new_in_flow)
     val github = entry("github", R.string.github_label, R.string.section_contact, R.string.github_subtitle)
     val license = entry("license", R.string.about_license, R.string.section_legal, R.string.about_license_name)
-    val newPipe = entry("newpipe", R.string.newpipe_extractor_title, R.string.section_legal, R.string.newpipe_extractor_subtitle)
+    val newPipe = entry("newpipe", R.string.newpipe_extractor_title, R.string.section_legal, R.string.newpipe_extractor_credit)
     val notices = entry("notices", R.string.about_notices, R.string.section_legal, R.string.about_notices_summary)
     val deviceInfo = entry("device_info", R.string.about_device_info, R.string.section_device)
 

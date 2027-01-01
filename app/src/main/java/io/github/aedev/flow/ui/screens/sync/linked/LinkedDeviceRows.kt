@@ -29,6 +29,8 @@ internal fun LinkedDeviceRows(
     devices: List<LinkedDevice>,
     presence: Map<String, DevicePresence>,
     nearby: Map<String, Long>,
+    /** Devices whose changes this one can't read. */
+    unreadable: Set<String>,
     kinds: Map<String, String>,
     busy: Boolean,
     consent: Map<String, Boolean>,
@@ -42,14 +44,15 @@ internal fun LinkedDeviceRows(
 ) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var choosingAdd by rememberSaveable { mutableStateOf(false) }
+    val names = rememberDeviceNames(devices)
     SyncSection(stringResource(R.string.linked_devices)) {
         SyncRowGroup(count = devices.size + 1) { index, shape ->
             val device = devices.getOrNull(index)
             if (device != null) {
                 FlowNavRow(
-                    title = device.name,
+                    title = names[device.id] ?: device.name,
                     onClick = { open = device.id },
-                    supportingText = deviceStatus(device, presence, nearby),
+                    supportingText = deviceStatus(device, presence, nearby, unreadable),
                     leadingIcon = deviceKindIcon(kinds[device.id], device.platform),
                     enabled = !busy,
                     shape = shape,
@@ -100,9 +103,11 @@ internal fun LinkedDeviceRows(
     devices.firstOrNull { it.id == open }?.let { device ->
         LinkedDeviceSheet(
             device = device,
-            status = deviceStatus(device, presence, nearby),
+            status = deviceStatus(device, presence, nearby, unreadable),
             icon = deviceKindIcon(kinds[device.id], device.platform),
             devices = devices,
+            names = names,
+            statuses = devices.associate { it.id to deviceStatus(it, presence, nearby, unreadable) },
             consent = consent[device.id],
             onConsent = { onConsent(device.id, it) },
             onRename = { name -> onRename(device.id, name) },
@@ -119,10 +124,15 @@ internal fun deviceStatus(
     device: LinkedDevice,
     presence: Map<String, DevicePresence>,
     nearby: Map<String, Long>,
+    unreadable: Set<String>,
 ): String =
-    when (val status = deviceStatusOf(device, presence, nearby)) {
+    when (val status = deviceStatusOf(device, presence, nearby, unreadable)) {
         DeviceStatus.ThisDevice -> {
             stringResource(R.string.linked_this_device)
+        }
+
+        DeviceStatus.Unreadable -> {
+            stringResource(R.string.linked_device_unreadable)
         }
 
         is DeviceStatus.Playing -> {

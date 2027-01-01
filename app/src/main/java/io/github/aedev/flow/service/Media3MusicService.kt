@@ -6,9 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.audiofx.AudioEffect
 import android.net.Uri
-import android.net.wifi.WifiManager
 import android.os.Bundle
-import android.os.PowerManager
 import android.os.Process
 import android.util.Log
 import android.view.KeyEvent
@@ -33,7 +31,6 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.ShuffleOrder
 import androidx.media3.exoplayer.util.EventLogger
 import androidx.media3.session.CommandButton
-import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService
@@ -52,12 +49,16 @@ import io.github.aedev.flow.data.audio.eq.EqualizerRepository
 import io.github.aedev.flow.data.download.DownloadUtil
 import io.github.aedev.flow.data.download.LegacySongDownloads
 import io.github.aedev.flow.data.local.BufferProfile
+import io.github.aedev.flow.data.local.DEFAULT_MUSIC_LOUDNESS_NORMALIZATION
+import io.github.aedev.flow.data.local.NotificationButton
+import io.github.aedev.flow.data.local.NotificationButtonPair
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.local.QueuePersistence
 import io.github.aedev.flow.data.localmedia.LocalLyricsReader
 import io.github.aedev.flow.data.localmedia.LocalMediaIds
 import io.github.aedev.flow.data.music.YouTubeMusicService
 import io.github.aedev.flow.data.music.model.MusicTrack
+import io.github.aedev.flow.data.music.similarity.SimilarRadioSongs
 import io.github.aedev.flow.data.newmusic.InnertubeMusicService
 import io.github.aedev.flow.data.profile.ActiveProfile
 import io.github.aedev.flow.data.profile.ProfileSwitchGate
@@ -66,24 +67,36 @@ import io.github.aedev.flow.data.scrobble.ScrobbleRules
 import io.github.aedev.flow.extensions.setOffloadEnabled
 import io.github.aedev.flow.innertube.YouTube
 import io.github.aedev.flow.innertube.models.WatchEndpoint
+import io.github.aedev.flow.innertube.pages.RadioFilter
+import io.github.aedev.flow.platform.memory.DeviceTier
 import io.github.aedev.flow.player.LifecyclePlaybackPreferences
 import io.github.aedev.flow.player.MusicFailureStreak
 import io.github.aedev.flow.player.MusicLoadErrorPolicy
 import io.github.aedev.flow.player.MusicPauseLog
 import io.github.aedev.flow.player.MusicPlaybackDiagnostics
 import io.github.aedev.flow.player.MusicPlaybackRecoveryPlanner
+import io.github.aedev.flow.player.MusicQueueNamer
 import io.github.aedev.flow.player.MusicQueuePlanner
 import io.github.aedev.flow.player.MusicRadioPlanner
 import io.github.aedev.flow.player.MusicResumeTracker
 import io.github.aedev.flow.player.MutePausePolicy
+import io.github.aedev.flow.player.PlaybackPriority
+import io.github.aedev.flow.player.PlaybackTarget
 import io.github.aedev.flow.player.PlaylistQueueOrder
+import io.github.aedev.flow.player.analytics.DedupingAnalyticsCollector
 import io.github.aedev.flow.player.audio.AudioSessionAnnouncer
 import io.github.aedev.flow.player.audio.AudioSessionRegistry
 import io.github.aedev.flow.player.audio.LoudnessGain
+import io.github.aedev.flow.player.audio.MusicAudioProcessorChain
 import io.github.aedev.flow.player.audio.eq.EqualizerAudioProcessor
 import io.github.aedev.flow.player.audio.shouldHandleAudioFocus
+import io.github.aedev.flow.player.crossfade.CrossfadePlatformTrace
 import io.github.aedev.flow.player.crossfade.CrossfadePolicy
 import io.github.aedev.flow.player.crossfade.MusicCrossfader
+import io.github.aedev.flow.player.crossfade.PauseFade
+import io.github.aedev.flow.player.crossfade.SeekCrossfadePolicy
+import io.github.aedev.flow.player.crossfade.TrackGap
+import io.github.aedev.flow.player.crossfade.TrackGapPolicy
 import io.github.aedev.flow.player.datasource.YouTubeHttpDataSource
 import io.github.aedev.flow.player.error.PlaybackErrorLog
 import io.github.aedev.flow.player.error.PlayerDiagnostics
@@ -92,8 +105,10 @@ import io.github.aedev.flow.player.error.StreamDenialKind
 import io.github.aedev.flow.player.factory.LoadControlFactory
 import io.github.aedev.flow.player.isVideoListItem
 import io.github.aedev.flow.player.musicvideo.MusicMediaSourceFactory
-import io.github.aedev.flow.player.musicvideo.MusicVideoFormats
+import io.github.aedev.flow.player.musicvideo.MusicVideoQuality
 import io.github.aedev.flow.player.musicvideo.MusicVideoSwitch
+import io.github.aedev.flow.player.refreshSessionArtwork
+import io.github.aedev.flow.player.reorderAround
 import io.github.aedev.flow.player.restoredMusicQueue
 import io.github.aedev.flow.player.sessionArtworkBitmapLoader
 import io.github.aedev.flow.player.stream.ClientGateTracker
@@ -105,15 +120,22 @@ import io.github.aedev.flow.utils.MusicPlayerUtils
 import io.github.aedev.flow.utils.NetworkConnectivityObserver
 import io.github.aedev.flow.utils.NetworkState
 import io.github.aedev.flow.utils.potoken.WebPoTokenSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -123,13 +145,14 @@ import kotlin.math.min
 class Media3MusicService : MediaLibraryService() {
     companion object {
         private const val TAG = "Media3MusicService"
-        private const val ACTION_TOGGLE_SHUFFLE = "ACTION_TOGGLE_SHUFFLE"
-        private const val ACTION_TOGGLE_REPEAT = "ACTION_TOGGLE_REPEAT"
-        private const val ACTION_STOP = "ACTION_STOP"
+        internal const val ACTION_TOGGLE_SHUFFLE = "ACTION_TOGGLE_SHUFFLE"
+        internal const val ACTION_TOGGLE_REPEAT = "ACTION_TOGGLE_REPEAT"
+        internal const val ACTION_STOP = "ACTION_STOP"
         private const val ACTION_SKIP_TO = "ACTION_SKIP_TO"
         private const val EXTRA_SKIP_INDEX = "index"
         private const val EXTRA_SKIP_MEDIA_ID = "mediaId"
         private const val ACTION_HOLD_FOR_NEW_QUEUE = "ACTION_HOLD_FOR_NEW_QUEUE"
+        private const val ACTION_ARM_SEEK = "ACTION_ARM_SEEK"
         private const val EXTRA_QUEUE_HELD = "held"
 
         private const val MAX_RETRY_PER_SONG = 5
@@ -144,6 +167,8 @@ class Media3MusicService : MediaLibraryService() {
         private const val RADIO_MIN_UPCOMING = 3
         private const val RADIO_APPEND_BATCH = 10
         private const val RADIO_POOL_LOW_WATER = 15
+        private const val RADIO_SIMILAR_TIMEOUT_MS = 10_000L
+        private const val RADIO_FETCH_TIMEOUT_MS = 15_000L
         private const val MUSIC_URI_SCHEME = "music"
 
         private val CommandToggleShuffle = SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY)
@@ -151,6 +176,7 @@ class Media3MusicService : MediaLibraryService() {
         private val CommandStop = SessionCommand(ACTION_STOP, Bundle.EMPTY)
         private val CommandSkipTo = SessionCommand(ACTION_SKIP_TO, Bundle.EMPTY)
         private val CommandHoldForNewQueue = SessionCommand(ACTION_HOLD_FOR_NEW_QUEUE, Bundle.EMPTY)
+        private val CommandArmSeek = SessionCommand(ACTION_ARM_SEEK, Bundle.EMPTY)
 
         const val ACTION_TOGGLE_LIKE = "ACTION_TOGGLE_LIKE"
         private val CommandToggleLike = SessionCommand(ACTION_TOGGLE_LIKE, Bundle.EMPTY)
@@ -193,12 +219,18 @@ class Media3MusicService : MediaLibraryService() {
             controller.sendCustomCommand(CommandHoldForNewQueue, Bundle.EMPTY)
 
         fun queueHeld(result: SessionResult): Boolean = result.extras.getBoolean(EXTRA_QUEUE_HELD)
+
+        /** The seek bar was touched: a seek crossfade can start its tail before the seek is known (#2790). */
+        fun requestArmSeek(controller: MediaController): ListenableFuture<SessionResult> =
+            controller.sendCustomCommand(CommandArmSeek, Bundle.EMPTY)
     }
 
     private lateinit var mediaLibrarySession: MediaLibrarySession
     private lateinit var player: ExoPlayer
     private lateinit var musicSourceFactory: MusicMediaSourceFactory
     private var crossfader: MusicCrossfader? = null
+    private var pauseFade: PauseFade? = null
+    private var trackGap: TrackGap? = null
     private val equalizer = EqualizerAudioProcessor()
     private val carTreeRefreshed = AtomicBoolean(false)
     private val musicAudioAttributes =
@@ -211,14 +243,7 @@ class Media3MusicService : MediaLibraryService() {
     private var applyingSavedShuffle = false
     private lateinit var connectivityObserver: NetworkConnectivityObserver
 
-    private var wakeLock: PowerManager.WakeLock? = null
-    private var wifiLock: WifiManager.WifiLock? = null
-
-    /**
-     * Coroutine job that defers WakeLock/WifiLock release by 12 seconds after playback pauses.
-     * Prevents the CPU from entering deep sleep during brief buffering/focus-loss events.
-     */
-    private var lockReleaseJob: Job? = null
+    private var idleJob: Job? = null
 
     private var offloadState = MusicOffloadState()
     private var appliedOffload: Boolean? = null
@@ -231,15 +256,22 @@ class Media3MusicService : MediaLibraryService() {
     private var radioContinuation: String? = null
     private var radioEndpoint: WatchEndpoint? = null
 
+    @Volatile private var musicVideoQuality = MusicVideoQuality.AUTO
+
     @Volatile private var radioAnchors: List<String> = emptyList()
 
     @Volatile private var usedRadioAnchors: Set<String> = emptySet()
     private var radioTopUpJob: Job? = null
+    private var radioRetryJob: Job? = null
+    private var radioStallRetries = 0
     private var radioAutoplayEnabled = true
+    private var radioSimilarMixEnabled = true
+    private var resumeCard: ResumeCard? = null
+    private var notificationButtons = NotificationButtonPair.musicDefault()
     private var pauseWhenMuted = false
     private lateinit var pauseLog: MusicPauseLog
     private var pausedForMute = false
-    private var loudnessNormalizationEnabled = true
+    private var loudnessNormalizationEnabled = DEFAULT_MUSIC_LOUDNESS_NORMALIZATION
     private var lastQueueIds: List<String>? = null
 
     // The item a network failure was deferred for: connectivity can come back long after the
@@ -266,7 +298,13 @@ class Media3MusicService : MediaLibraryService() {
     lateinit var playbackErrorLog: PlaybackErrorLog
 
     @Inject
+    lateinit var sessionSlot: MusicSessionSlot
+
+    @Inject
     lateinit var downloadUtil: DownloadUtil
+
+    @Inject
+    lateinit var songCacheRefresh: io.github.aedev.flow.data.download.SongCacheRefresh
 
     @Inject
     lateinit var lifecyclePlaybackPreferences: LifecyclePlaybackPreferences
@@ -275,13 +313,25 @@ class Media3MusicService : MediaLibraryService() {
     lateinit var legacySongs: LegacySongDownloads
 
     @Inject
+    lateinit var deviceTier: DeviceTier
+
+    @Inject
     lateinit var widgetPublisher: io.github.aedev.flow.widget.nowplaying.NowPlayingWidgetPublisher
+
+    @Inject
+    lateinit var queueNamer: MusicQueueNamer
 
     @Inject
     lateinit var musicBrain: MusicBrainEngine
 
     @Inject
     lateinit var scrobbler: io.github.aedev.flow.data.scrobble.Scrobbler
+
+    @Inject
+    lateinit var accountActions: java.util.Optional<io.github.aedev.flow.data.account.AccountActions>
+
+    @Inject
+    lateinit var similarRadioSongs: SimilarRadioSongs
 
     @Inject
     lateinit var videoSwitch: MusicVideoSwitch
@@ -337,19 +387,6 @@ class Media3MusicService : MediaLibraryService() {
         connectivityObserver = NetworkConnectivityObserver(this)
         connectivityObserver.startObserving()
 
-        try {
-            val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
-            wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Flow:MusicServiceWakeLock")
-            wakeLock?.setReferenceCounted(false)
-
-            val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            @Suppress("DEPRECATION")
-            wifiLock = wifiManager.createWifiLock(WifiManager.WIFI_MODE_FULL, "Flow:MusicServiceWifiLock")
-            wifiLock?.setReferenceCounted(false)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to acquire locks", e)
-        }
-
         lifecycleScope.launch {
             connectivityObserver.isConnected.collectLatest { isConnected ->
                 if (isConnected && waitingForNetwork) {
@@ -375,7 +412,24 @@ class Media3MusicService : MediaLibraryService() {
                 if (enabled && !wasEnabled && ::player.isInitialized) maybeExtendRadio()
             }
         }
+        lifecycleScope.launch { prefs.musicRadioSimilarMix.collect { radioSimilarMixEnabled = it } }
+        lifecycleScope.launch { queueNamer.run() }
+        lifecycleScope.launch {
+            io.github.aedev.flow.player.EnhancedMusicPlayerManager.queueRanShort.collect {
+                if (::player.isInitialized) maybeExtendRadio()
+            }
+        }
+        lifecycleScope.launch {
+            io.github.aedev.flow.player.EnhancedMusicPlayerManager.radioTuning.picks
+                .collect(::tuneRadio)
+        }
         lifecycleScope.launch { prefs.pauseMusicWhenMuted.collect { pauseWhenMuted = it } }
+        lifecycleScope.launch {
+            prefs.musicNotificationButtons.distinctUntilChanged().collect {
+                notificationButtons = it
+                updateNotification()
+            }
+        }
         lifecycleScope.launch {
             prefs.musicLoudnessNormalizationEnabled.collect {
                 loudnessNormalizationEnabled = it
@@ -396,11 +450,26 @@ class Media3MusicService : MediaLibraryService() {
         initializePlayer()
         initializeSession()
         observeEqualizer()
+        lifecycleScope.launch {
+            songCacheRefresh.run {
+                val next = player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }?.let(player::getMediaItemAt)
+                setOfNotNull(player.currentMediaItem?.mediaId, next?.mediaId)
+            }
+        }
         // The service, not a saved queue, owns repeat: it outlives the app's process and is saved
         // the moment it changes, so a restart or a new song keeps it.
         lifecycleScope.launch { player.repeatMode = prefs.musicRepeatMode.first() }
         videoSwitch.attach(lifecycleScope, prefs.musicVideoSwitch)
+        lifecycleScope.launch { prefs.musicVideoQuality.collect { musicVideoQuality = it } }
         lockScreenPlayer.attach(lifecycleScope, prefs.lockScreenPlayer)
+        // A cast keeps the player here paused, so the service follows the renderer's play state.
+        lifecycleScope.launch {
+            PlaybackTarget.followed
+                .map { it?.playing == true }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { onPlaybackActivityChanged(isPlaybackActive()) }
+        }
 
         lifecycleScope.launch {
             prefs.playDuringCalls
@@ -409,17 +478,31 @@ class Media3MusicService : MediaLibraryService() {
         }
     }
 
+    private var downloadGainLookupFor: String? = null
+
     private fun applyLoudnessGain() {
         if (!::player.isInitialized) return
-        val mediaId = player.currentMediaItem?.mediaId
-        val gainDb =
-            mediaId
+        val mediaId =
+            player.currentMediaItem
+                ?.mediaId
                 ?.takeIf { loudnessNormalizationEnabled && !LocalMediaIds.isLocal(it) }
-                ?.let(MusicPlayerUtils::cachedLoudnessGainDb)
-        player.volume = LoudnessGain.volume(gainDb) * (crossfader?.sessionScale ?: 1f)
+        val gainDb = mediaId?.let { MusicPlayerUtils.cachedLoudnessGainDb(it) ?: downloadUtil.knownSavedLoudnessGainDb(it) }
+        player.volume = LoudnessGain.volume(gainDb) * (crossfader?.sessionScale ?: 1f) * (pauseFade?.scale ?: 1f)
+        // The crossfade calls this on every volume step, so each song is looked up once.
+        if (mediaId != null && gainDb == null && mediaId != downloadGainLookupFor) {
+            downloadGainLookupFor = mediaId
+            lifecycleScope.launch {
+                downloadUtil.downloadedLoudnessGainDb(mediaId) ?: return@launch
+                if (player.currentMediaItem?.mediaId == mediaId) applyLoudnessGain()
+            }
+        }
     }
 
-    /** The player that plays the outgoing song's last seconds during a crossfade; see [MusicCrossfader]. */
+    /**
+     * The player that plays the outgoing song's last seconds during a crossfade; see [MusicCrossfader].
+     * It keeps the audio session Media3 gives it, so closing it as a fade ends can't disturb the
+     * session's own audio path or the effects attached to it (#2450).
+     */
     private fun buildCrossfadeTail(skipOverlapMs: Long?): ExoPlayer {
         val tailEqualizer = EqualizerAudioProcessor().apply { setSpec(equalizerRepository.processingSpec.value) }
         return ExoPlayer
@@ -428,6 +511,7 @@ class Media3MusicService : MediaLibraryService() {
             .setRenderersFactory(musicRenderers(tailEqualizer))
             .setAudioAttributes(musicAudioAttributes, false)
             .setLoadControl(skipOverlapMs?.let(LoadControlFactory::forSkipTail) ?: LoadControlFactory.forMusic())
+            .setPriorityTaskManager(PlaybackPriority.tasks)
             .build()
             .also { tail ->
                 tail.trackSelectionParameters =
@@ -435,7 +519,6 @@ class Media3MusicService : MediaLibraryService() {
                         .buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
                         .build()
-                if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) tail.setAudioSessionId(player.audioSessionId)
             }
     }
 
@@ -452,6 +535,16 @@ class Media3MusicService : MediaLibraryService() {
             pausesAtEndOfSong = io.github.aedev.flow.player.SleepTimerManager.pauseAtEndOfMedia,
             nextIsSameAlbum = next != null && sameAlbum(player.currentMediaItem?.mediaId, next.mediaId),
             keepAlbumsGapless = settings.keepAlbumsGapless,
+        )
+    }
+
+    private fun trackGapMoment(): TrackGapPolicy.Moment {
+        val next = player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }?.let(player::getMediaItemAt)
+        return TrackGapPolicy.Moment(
+            hasNext = next != null,
+            repeatsOne = player.repeatMode == Player.REPEAT_MODE_ONE,
+            pausesAtEndOfSong = io.github.aedev.flow.player.SleepTimerManager.pauseAtEndOfMedia,
+            nextIsSameAlbum = next != null && sameAlbum(player.currentMediaItem?.mediaId, next.mediaId),
         )
     }
 
@@ -479,8 +572,6 @@ class Media3MusicService : MediaLibraryService() {
         try {
             downloadUtil.clearUrlCache()
             MusicPlayerUtils.clearPlaybackCache()
-            io.github.aedev.flow.player.EnhancedMusicPlayerManager
-                .clearUrlCache()
         } catch (e: Exception) {
             Log.w(TAG, "Failed to clear caches on quality change: ${e.message}")
         }
@@ -553,7 +644,7 @@ class Media3MusicService : MediaLibraryService() {
             ): androidx.media3.exoplayer.audio.AudioSink? =
                 androidx.media3.exoplayer.audio.DefaultAudioSink
                     .Builder(context)
-                    .setAudioProcessors(arrayOf(processor))
+                    .setAudioProcessorChain(MusicAudioProcessorChain(processor))
                     .build()
         }.setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
 
@@ -564,13 +655,14 @@ class Media3MusicService : MediaLibraryService() {
                     DefaultMediaSourceFactory(downloadUtil.getPlayerDataSourceFactory())
                         .setLoadErrorHandlingPolicy(MusicLoadErrorPolicy { !connectivityObserver.checkCurrentConnectivity() }),
                 videoDataSource = DefaultDataSource.Factory(this, YouTubeHttpDataSource.Factory()),
-                maxVideoHeight = { MusicVideoFormats.maxHeight(NetworkState.isOnWifi(this)) },
+                maxVideoHeight = { musicVideoQuality.maxHeight(NetworkState.isOnWifi(this)) },
             )
 
         val renderersFactory = musicRenderers(equalizer)
 
-        val isLowRamDevice = (getSystemService(ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
-        val loadControl = MusicLoadControl(LoadControlFactory.forMusic(wholeSong = !isLowRamDevice), NetworkState.isDataSaverOn(this))
+        // A whole song plus ten minutes already played is up to 24 MB, too much of a small heap (#2204).
+        val loadControl =
+            MusicLoadControl(LoadControlFactory.forMusic(wholeSong = !deviceTier.isSmallHeap), NetworkState.isDataSaverOn(this))
 
         player =
             ExoPlayer
@@ -579,8 +671,12 @@ class Media3MusicService : MediaLibraryService() {
                 .setRenderersFactory(renderersFactory)
                 .setAudioAttributes(musicAudioAttributes, handlesAudioFocus)
                 .setHandleAudioBecomingNoisy(true)
+                // The only wake and Wi-Fi locks: ExoPlayer drops them while offloaded audio lets the
+                // CPU sleep, which a service-held lock used to defeat.
                 .setWakeMode(C.WAKE_MODE_NETWORK)
                 .setLoadControl(loadControl)
+                .setAnalyticsCollector(DedupingAnalyticsCollector.create())
+                .setPriorityTaskManager(PlaybackPriority.tasks)
                 .setSeekBackIncrementMs(5000)
                 .setSeekForwardIncrementMs(5000)
                 // Reports device volume changes, which the pause-when-muted setting listens for.
@@ -602,7 +698,35 @@ class Media3MusicService : MediaLibraryService() {
         player.setShuffleOrder(ShuffleOrder.UnshuffledShuffleOrder(0))
         musicResume.attach(player)
         MusicPreload(this, player) { loadControl.savesData = it }.attach(lifecycleScope, prefs.bufferProfile)
-        crossfader = MusicCrossfader(player, ::buildCrossfadeTail, ::crossfadeMoment, ::applyLoudnessGain).also { it.attach() }
+        NextSongWarmup(downloadUtil.getPlayerDataSourceFactory(), lifecycleScope, savesData = { loadControl.savesData }).attach(player)
+        crossfader =
+            MusicCrossfader(
+                player,
+                ::buildCrossfadeTail,
+                ::crossfadeMoment,
+                ::applyLoudnessGain,
+                CrossfadePlatformTrace.window(this),
+            ).also { it.attach() }
+        pauseFade = PauseFade(player, { hold -> crossfader?.holdForPause(hold) ?: true }, ::applyLoudnessGain).also { it.attach() }
+        trackGap = TrackGap(player, ::trackGapMoment) { onPlaybackActivityChanged(isPlaybackActive()) }.also { it.attach() }
+        lifecycleScope.launch {
+            combine(prefs.musicTrackGapMs, prefs.musicTrackGapKeepAlbums) { ms, keepAlbums -> ms.toLong() to keepAlbums }
+                .collect { (ms, keepAlbums) ->
+                    trackGap?.let { it.settings = it.settings.copy(gapMs = ms, keepAlbumsGapless = keepAlbums) }
+                }
+        }
+        lifecycleScope.launch {
+            combine(prefs.musicPauseFadeEnabled, prefs.musicPauseFadeMs) { enabled, ms -> enabled to ms.toLong() }
+                .collect { (enabled, ms) -> pauseFade?.let { it.settings = it.settings.copy(enabled = enabled, fadeMs = ms) } }
+        }
+        lifecycleScope.launch {
+            combine(prefs.musicSeekCrossfadeEnabled, prefs.musicSeekCrossfadeMs, crossfadePause.paused) { enabled, ms, paused ->
+                SeekCrossfadePolicy.Settings(enabled = enabled && !paused, fadeMs = ms.toLong())
+            }.collect { settings ->
+                crossfader?.seekSettings = settings
+                updateOffload { it.copy(seekCrossfade = settings.enabled) }
+            }
+        }
         lifecycleScope.launch {
             combine(
                 combine(prefs.musicCrossfadeEnabled, prefs.musicCrossfadeMs, crossfadePause.paused) { enabled, ms, paused ->
@@ -615,6 +739,8 @@ class Media3MusicService : MediaLibraryService() {
                 CrossfadePolicy::Settings,
             ).collect { settings ->
                 crossfader?.setSettings(settings)
+                pauseFade?.let { it.settings = it.settings.copy(crossfadeMs = settings.fadeMs) }
+                trackGap?.let { it.settings = it.settings.copy(crossfading = settings.fadeMs > 0) }
                 updateOffload { it.copy(crossfade = settings.fadeMs > 0) }
             }
         }
@@ -632,6 +758,8 @@ class Media3MusicService : MediaLibraryService() {
                 override fun onRepeatModeChanged(repeatMode: Int) {
                     updateNotification()
                     lifecycleScope.launch { prefs.setMusicRepeatMode(repeatMode) }
+                    // The radio adds nothing while a repeat is on, so a song started that way may have nothing after it.
+                    if (repeatMode == Player.REPEAT_MODE_OFF) maybeExtendRadio()
                 }
 
                 override fun onMediaItemTransition(
@@ -642,7 +770,14 @@ class Media3MusicService : MediaLibraryService() {
                     val versionSwap =
                         videoSwitch.consumeSwap(mediaItem?.mediaId) &&
                             reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED
-                    if (!versionSwap) {
+                    val recovered =
+                        ListenRecovery.continuesThroughTransition(
+                            reason = reason,
+                            nextListenId = mediaItem?.mediaId?.let(videoSwitch::listenId),
+                            currentListenId = learnMediaId,
+                            recoveringListenId = recoveringListenId,
+                        )
+                    if (!versionSwap && !recovered) {
                         finalizeListenSession()
                         startListenSession(mediaItem?.mediaId)
                         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) failureStreak.reset()
@@ -695,11 +830,15 @@ class Media3MusicService : MediaLibraryService() {
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
-                    updateLocks(isPlaybackActive())
+                    onPlaybackActivityChanged(isPlaybackActive())
                     widgetPublisher.publish(player)
-                    if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
+                    val endsListen =
+                        playbackState == Player.STATE_ENDED ||
+                            (playbackState == Player.STATE_IDLE && ListenRecovery.endsOnIdle(failed = player.playerError != null))
+                    if (endsListen) {
                         // ENDED: the queue ran out — no transition fires for the last track.
-                        // IDLE: player.stop() from a dismiss/stop path — same deal.
+                        // IDLE: player.stop() from a dismiss/stop path — same deal. An error also
+                        // idles the player, but recovery plays the same song on as the same listen.
                         finalizeListenSession()
                     }
                     if (playbackState == Player.STATE_ENDED) {
@@ -711,6 +850,7 @@ class Media3MusicService : MediaLibraryService() {
                         }
                     }
                     if (playbackState == Player.STATE_READY) {
+                        recoveringListenId = null
                         refreshLearnDuration()
                         if (player.isPlaying) scheduleScrobbleCheck()
                         applyLoudnessGain()
@@ -730,7 +870,7 @@ class Media3MusicService : MediaLibraryService() {
                     playWhenReady: Boolean,
                     reason: Int,
                 ) {
-                    updateLocks(isPlaybackActive())
+                    onPlaybackActivityChanged(isPlaybackActive())
                     if (playWhenReady) {
                         pausedForMute = false
                         updateOffload { it.copy(pausedLong = false) }
@@ -774,11 +914,11 @@ class Media3MusicService : MediaLibraryService() {
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    updateLocks(isPlaybackActive())
+                    onPlaybackActivityChanged(isPlaybackActive())
                     widgetPublisher.publish(player)
                     if (isPlaying) {
                         lifecycleScope.launch {
-                            HeadphoneResume.set(this@Media3MusicService, prefs.resumeFromHeadphones.first())
+                            HeadphoneResume.musicPlayed(this@Media3MusicService, settingOn = prefs.resumeFromHeadphones.first())
                         }
                         val playingId = player.currentMediaItem?.mediaId
                         if (learnMediaId == null) learnMediaId = playingId?.let(videoSwitch::listenId)
@@ -820,6 +960,9 @@ class Media3MusicService : MediaLibraryService() {
     // so relistens still count once each.
 
     private var learnMediaId: String? = null
+
+    /** The song a playback error is being recovered for; its listen survives the restart. */
+    private var recoveringListenId: String? = null
     private var learnTrack: MusicTrack? = null
     private var learnGenre: String? = null
     private var learnFromVideoList = false
@@ -855,6 +998,12 @@ class Media3MusicService : MediaLibraryService() {
         learnAnnounced = true
         val durationMs = if (track.duration > 0) track.duration.toLong() * 1000 else learnDurationMs
         scrobbler.onNowPlaying(track, durationMs)
+        // Every listen passes here, however it started (a tap, the queue moving on, repeat, a notification skip).
+        if (!LocalMediaIds.isLocal(track.videoId)) {
+            accountActions.orElse(null)?.onSongStarted(track.videoId) {
+                player.currentPosition.takeIf { player.currentMediaItem?.mediaId?.let(videoSwitch::listenId) == track.videoId }
+            }
+        }
     }
 
     private fun closePlayingSegment() {
@@ -991,6 +1140,7 @@ class Media3MusicService : MediaLibraryService() {
             return
         }
         val mediaId = failed.mediaId
+        recoveringListenId = videoSwitch.listenId(mediaId)
 
         Log.e(TAG, "Playback error for $mediaId: ${error.errorCodeName} (code=${error.errorCode})", error)
         lastPlaybackErrorAtMap[mediaId] = System.currentTimeMillis()
@@ -1027,7 +1177,16 @@ class Media3MusicService : MediaLibraryService() {
             return
         }
 
+        val accountStreamEnded = accountStreamEnded(error)
         performAggressiveCacheClear(mediaId)
+        if (accountStreamEnded) {
+            Log.w(TAG, "$mediaId: the account's stream ended, going on with another")
+            retryCountMap[mediaId] = currentRetry + 1
+            retryJobCancel()
+            player.seekTo(playerIndexOf(failed).takeIf { it != MusicQueuePlanner.INDEX_UNSET } ?: return, failed.resumePositionMs)
+            player.prepare()
+            return
+        }
 
         when {
             isAudioRendererError(error) -> {
@@ -1098,8 +1257,7 @@ class Media3MusicService : MediaLibraryService() {
     private fun shuffleFromCurrentItem() {
         val order = List(player.mediaItemCount) { it }
         if (order.size < 2) return
-        val target = PlaylistQueueOrder.shuffleFromCurrent(order, player.currentMediaItemIndex).items
-        PlaylistQueueOrder.movesTo(order, target)?.forEach { (from, to) -> player.moveMediaItem(from, to) }
+        player.reorderAround(PlaylistQueueOrder.shuffleFromCurrent(order, player.currentMediaItemIndex).items)
     }
 
     private fun skipPastFailedItem(failed: MusicPlaybackRecoveryPlanner.FailedItem) {
@@ -1137,12 +1295,6 @@ class Media3MusicService : MediaLibraryService() {
             MusicPlayerUtils.forceRefreshForVideo(mediaId)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to clear decryption cache for $mediaId", e)
-        }
-        try {
-            io.github.aedev.flow.player.EnhancedMusicPlayerManager
-                .invalidateResolvedStream(mediaId)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to clear resolved stream cache for $mediaId", e)
         }
     }
 
@@ -1254,8 +1406,6 @@ class Media3MusicService : MediaLibraryService() {
                 try {
                     downloadUtil.invalidateUrlCache(mediaId)
                     MusicPlayerUtils.forceRefreshForVideo(mediaId)
-                    io.github.aedev.flow.player.EnhancedMusicPlayerManager
-                        .invalidateResolvedStream(mediaId)
                     player.stop()
                     if (refreshStreamMediaItem(failed)) {
                         player.prepare()
@@ -1412,7 +1562,7 @@ class Media3MusicService : MediaLibraryService() {
     }
 
     private fun stopPlaybackAndService() {
-        HeadphoneResume.set(this, allowed = false)
+        HeadphoneResume.closed(this)
         retryJobCancel()
         waitingForNetwork = false
         if (::player.isInitialized) {
@@ -1422,7 +1572,6 @@ class Media3MusicService : MediaLibraryService() {
         }
         io.github.aedev.flow.player.EnhancedMusicPlayerManager
             .onServiceStopped()
-        releaseLocks()
         stopSelf()
     }
 
@@ -1462,14 +1611,21 @@ class Media3MusicService : MediaLibraryService() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
 
-        mediaLibrarySession =
+        sessionSlot.takeOver()
+        val session =
             MediaLibrarySession
                 .Builder(this, sessionPlayer(), LibrarySessionCallback())
+                .setId(MusicSessionSlot.SESSION_ID)
                 .setSessionActivity(pendingIntent)
                 .setBitmapLoader(sessionArtworkBitmapLoader(this))
                 .build()
+        mediaLibrarySession = session
+        sessionSlot.hold(session) {
+            session.release()
+            session.player.release()
+        }
 
-        setMediaNotificationProvider(CustomNotificationProvider())
+        setMediaNotificationProvider(MusicNotificationProvider(this) { notificationButtons })
 
         updateNotification()
     }
@@ -1480,6 +1636,10 @@ class Media3MusicService : MediaLibraryService() {
             player,
             { mediaLibrarySession.controllerForCurrentRequest },
             onSkip = { index, mediaId -> crossfader?.skipTo(index, mediaId) != null },
+            pauseFade = { pauseFade },
+            seekFade = { positionMs, seek -> crossfader?.seekFade?.seek(positionMs, seek) != null },
+            heldSeekMs = { crossfader?.seekFade?.heldPositionMs() },
+            seekCovered = { crossfader?.seekFade?.covering() == true },
         ) {
             updateOffload { it.copy(pausedLong = false) }
         }.also {
@@ -1505,7 +1665,7 @@ class Media3MusicService : MediaLibraryService() {
             ProfileSwitchGate.isSwitching ||
                 controllerInfo.declinesMediaButtonStart(
                     hasMediaItem = ::player.isInitialized && player.currentMediaItem != null,
-                    canResume = queuePersistence.hasSavedQueueFile() && HeadphoneResume.isAllowed(this),
+                    canResume = queuePersistence.hasResumableQueue() && HeadphoneResume.isAllowed(this),
                 )
         }
 
@@ -1549,6 +1709,10 @@ class Media3MusicService : MediaLibraryService() {
 
     override fun onDestroy() {
         MusicServiceState.isRunning = false
+        if (::mediaLibrarySession.isInitialized) {
+            sessionSlot.clear(mediaLibrarySession)
+            mediaLibrarySession.release()
+        }
         lockScreenPlayer.release()
         sessionLyrics?.release()
         // Flush the in-flight listen session before the player goes away.
@@ -1562,8 +1726,8 @@ class Media3MusicService : MediaLibraryService() {
 
         widgetPublisher.publishStopped()
 
-        lockReleaseJob?.cancel()
-        lockReleaseJob = null
+        idleJob?.cancel()
+        idleJob = null
 
         if (::connectivityObserver.isInitialized) {
             connectivityObserver.stopObserving()
@@ -1571,31 +1735,23 @@ class Media3MusicService : MediaLibraryService() {
 
         pendingRetryJob?.cancel()
 
-        if (::mediaLibrarySession.isInitialized) {
-            mediaLibrarySession.release()
-        }
+        pauseFade?.release()
+        trackGap?.release()
+        pauseFade = null
         crossfader?.release()
         crossfader = null
         if (::player.isInitialized) {
             musicResume.saveCurrent(player)
             player.release()
         }
-        releaseLocks()
         super.onDestroy()
-    }
-
-    private fun acquireLocks() {
-        if (wakeLock?.isHeld != true) {
-            wakeLock?.acquire()
-        }
-        if (wifiLock?.isHeld != true) {
-            wifiLock?.acquire()
-        }
     }
 
     private fun isPlaybackActive(): Boolean {
         if (!::player.isInitialized) return false
-        return player.isPlaying ||
+        return PlaybackTarget.followed.value?.playing == true ||
+            player.isPlaying ||
+            trackGap?.waiting == true ||
             player.playbackState == Player.STATE_BUFFERING ||
             (
                 player.playWhenReady &&
@@ -1604,21 +1760,17 @@ class Media3MusicService : MediaLibraryService() {
             )
     }
 
-    private fun updateLocks(isPlaybackActive: Boolean) {
+    private fun onPlaybackActivityChanged(isPlaybackActive: Boolean) {
         lockScreenPlayer.setPlaying(isPlaybackActive)
-        lockReleaseJob?.cancel()
-        lockReleaseJob = null
+        resumeCard?.refresh()
+        idleJob?.cancel()
+        idleJob = null
+        if (isPlaybackActive) return
 
-        if (isPlaybackActive) {
-            acquireLocks()
-            return
-        }
-
-        lockReleaseJob =
+        idleJob =
             lifecycleScope.launch {
                 delay(12_000L)
                 if (!isPlaybackActive()) {
-                    releaseLocks()
                     // The system keeps the audio hardware awake for as long as a paused offloaded
                     // track exists (#1367); leaving offload makes the player release it.
                     if (isOffloaded) updateOffload { it.copy(pausedLong = true) }
@@ -1627,23 +1779,6 @@ class Media3MusicService : MediaLibraryService() {
                     }
                 }
             }
-    }
-
-    private fun releaseWakeLock() {
-        if (wakeLock?.isHeld == true) {
-            wakeLock?.release()
-        }
-    }
-
-    private fun releaseWifiLock() {
-        if (wifiLock?.isHeld == true) {
-            wifiLock?.release()
-        }
-    }
-
-    private fun releaseLocks() {
-        releaseWakeLock()
-        releaseWifiLock()
     }
 
     private fun isAppInForeground(): Boolean {
@@ -1669,6 +1804,8 @@ class Media3MusicService : MediaLibraryService() {
         val queueIds = manager.queue.value.map { videoSwitch.listenId(it.videoId) }
         val explicitSeedId = manager.pendingRadioSeedId?.let(videoSwitch::listenId)
         manager.pendingRadioSeedId = null
+        val stationId = manager.pendingRadioStationId
+        manager.pendingRadioStationId = null
 
         val context =
             MusicRadioPlanner.resolveQueueContext(
@@ -1688,19 +1825,26 @@ class Media3MusicService : MediaLibraryService() {
         radioAnchors = emptyList()
         usedRadioAnchors = emptySet()
         radioResumeWhenAppended = false
+        radioStallRetries = 0
         manager.setRadioStationActive(context.explicit)
-        startRadio(currentId)
+        manager.radioTuning.clear()
+        startRadio(currentId, stationId.takeIf { context.explicit })
     }
 
-    private fun startRadio(seedId: String) {
+    private fun startRadio(
+        seedId: String,
+        stationId: String?,
+    ) {
         automixJob?.cancel()
         radioTopUpJob?.cancel()
+        radioRetryJob?.cancel()
         io.github.aedev.flow.player.EnhancedMusicPlayerManager
             .setRadioLoading(true)
         automixJob =
             lifecycleScope.launch(Dispatchers.IO) {
                 try {
-                    var page = YouTube.next(WatchEndpoint(playlistId = "RDAMVM$seedId")).getOrNull()
+                    var page = stationId?.let { YouTube.next(WatchEndpoint(playlistId = it)).getOrNull() }?.takeIf { it.items.size > 1 }
+                    if (page == null) page = YouTube.next(WatchEndpoint(playlistId = "RDAMVM$seedId")).getOrNull()
                     val nestedPlaylistId = page?.endpoint?.playlistId
                     if (page != null && page.items.size <= 1 && !nestedPlaylistId.isNullOrBlank()) {
                         page = YouTube.next(WatchEndpoint(playlistId = nestedPlaylistId)).getOrNull() ?: page
@@ -1723,34 +1867,22 @@ class Media3MusicService : MediaLibraryService() {
                         radioContinuation = null
                         radioEndpoint = null
                         mapped =
-                            YouTubeMusicService
-                                .getRelatedMusic(seedId, 20, audioOnly = true)
+                            similarSongsForRadio()
                                 .filterNot { it.videoId == seedId }
-                                .distinctBy { it.videoId }
+                                .ifEmpty {
+                                    YouTubeMusicService
+                                        .getRelatedMusic(seedId, 20, audioOnly = true)
+                                        .filterNot { it.videoId == seedId }
+                                        .distinctBy { it.videoId }
+                                }
                     } else {
                         radioContinuation = page?.continuation
                         radioEndpoint = page?.endpoint
                     }
-
-                    radioAnchors = MusicRadioPlanner.radioAnchors(seedId, mapped)
-                    usedRadioAnchors = setOf(seedId)
-
-                    // Ordered once, here: the pool IS the up-next list the user reads, so the
-                    // queue must be able to take it from the head without re-sequencing.
-                    val ranked =
-                        musicBrain.sequenceRadioBatch(
-                            musicBrain.rankTracks(mapped, "radio"),
-                            io.github.aedev.flow.player.EnhancedMusicPlayerManager.currentTrack.value,
-                            MusicRadioPlanner.MAX_POOL_SIZE,
-                        )
-                    Log.d(TAG, "Radio seeded from $seedId: ${ranked.size} tracks, continuation=${radioContinuation != null}")
-                    if (ranked.isNotEmpty()) {
-                        io.github.aedev.flow.player.EnhancedMusicPlayerManager
-                            .updateAutomixItems(ranked)
-                        // The queue may already be short (or ended) by the time the
-                        // seed arrives — move pool tracks into it right away.
-                        withContext(Dispatchers.Main) { maybeExtendRadio() }
-                    }
+                    ensureActive()
+                    io.github.aedev.flow.player.EnhancedMusicPlayerManager.radioTuning
+                        .offer(page?.radioFilters.orEmpty())
+                    fillRadioPool(seedId, mapped)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -1758,6 +1890,74 @@ class Media3MusicService : MediaLibraryService() {
                 } finally {
                     io.github.aedev.flow.player.EnhancedMusicPlayerManager
                         .setRadioLoading(false)
+                }
+            }
+    }
+
+    /** Replaces the pool with [tracks], best first, and anchors later refills to the ones nearest the seed. */
+    private suspend fun fillRadioPool(
+        seedId: String,
+        tracks: List<MusicTrack>,
+    ) {
+        radioAnchors = MusicRadioPlanner.radioAnchors(seedId, tracks)
+        usedRadioAnchors = setOf(seedId)
+
+        // Ordered once, here: the pool IS the up-next list the user reads, so the
+        // queue must be able to take it from the head without re-sequencing.
+        val ranked =
+            musicBrain.sequenceRadioBatch(
+                musicBrain.rankTracks(tracks, "radio"),
+                io.github.aedev.flow.player.EnhancedMusicPlayerManager.currentTrack.value,
+                MusicRadioPlanner.MAX_POOL_SIZE,
+            )
+        Log.d(TAG, "Radio seeded from $seedId: ${ranked.size} tracks, continuation=${radioContinuation != null}")
+        if (ranked.isNotEmpty()) {
+            io.github.aedev.flow.player.EnhancedMusicPlayerManager
+                .updateAutomixItems(ranked)
+            // The queue may already be short (or ended) by the time the
+            // seed arrives — move pool tracks into it right away.
+            withContext(Dispatchers.Main) { maybeExtendRadio() }
+        }
+    }
+
+    /** Plays one of the station's filters from here on: the pool is replaced, the queue is left as it is. */
+    private fun tuneRadio(filter: RadioFilter) {
+        val seedId = radioSeedId ?: return
+        val manager = io.github.aedev.flow.player.EnhancedMusicPlayerManager
+        automixJob?.cancel()
+        radioTopUpJob?.cancel()
+        radioRetryJob?.cancel()
+        manager.setRadioLoading(true)
+        automixJob =
+            lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    val page =
+                        withTimeoutOrNull(RADIO_FETCH_TIMEOUT_MS) {
+                            YouTube.next(WatchEndpoint(playlistId = filter.playlistId, params = filter.params)).getOrNull()
+                        }
+                    ensureActive()
+                    val tracks =
+                        page
+                            ?.items
+                            .orEmpty()
+                            .mapNotNull { InnertubeMusicService.convertToMusicTrack(it) }
+                            .filterNot { it.videoId == seedId }
+                            .distinctBy { it.videoId }
+                    if (tracks.isEmpty()) {
+                        manager.radioTuning.revert()
+                        return@launch
+                    }
+                    radioContinuation = page?.continuation
+                    radioEndpoint = page?.endpoint
+                    manager.radioTuning.confirm(filter)
+                    fillRadioPool(seedId, tracks)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Radio filter failed: ${e.message}")
+                    manager.radioTuning.revert()
+                } finally {
+                    manager.setRadioLoading(false)
                 }
             }
     }
@@ -1774,9 +1974,6 @@ class Media3MusicService : MediaLibraryService() {
         // Repeat already produces an endless queue — matching desktop.
         if (player.repeatMode != Player.REPEAT_MODE_OFF) return
         val ended = player.playbackState == Player.STATE_ENDED
-        // Shuffle keeps meaning "shuffle MY queue" while it plays, but once the
-        // shuffled queue is exhausted the radio still has to carry on.
-        if (manager.shuffleEnabled.value && !ended) return
         if (manager.currentTrack.value
                 ?.videoId
                 .let(LocalMediaIds::isLocal)
@@ -1784,7 +1981,7 @@ class Media3MusicService : MediaLibraryService() {
             return
         }
 
-        // At ENDED every item has played, whatever the timeline says (shuffle).
+        // At ENDED every item has played. Shuffle reorders the queue itself, so what is left is always what follows.
         val remaining = player.mediaItemCount - player.currentMediaItemIndex - 1
         if (!ended && remaining > RADIO_MIN_UPCOMING) return
 
@@ -1799,13 +1996,16 @@ class Media3MusicService : MediaLibraryService() {
             manager.removeAutomixItem(track.videoId)
         }
         if (batch.isNotEmpty()) {
+            radioStallRetries = 0
             // Our own growth must not read as a new queue on the next skip.
             lastQueueIds = manager.queue.value.map { videoSwitch.listenId(it.videoId) }
             Log.d(TAG, "Radio appended ${batch.size} tracks to the queue")
+            manager.onRadioSongsAdded()
         }
         // A dead-ended queue with nothing appendable needs a fetch regardless of
         // pool size — the pool may be all duplicates of what already played.
-        if (manager.automixItems.value.size < RADIO_POOL_LOW_WATER || (ended && batch.isEmpty())) extendRadioPool()
+        val appendable = MusicRadioPlanner.appendableCount(manager.automixItems.value, queueIds)
+        if (appendable < RADIO_POOL_LOW_WATER || (ended && batch.isEmpty())) extendRadioPool()
     }
 
     /** Fetch the next radio page and APPEND it to the pool — never replaces. */
@@ -1816,55 +2016,135 @@ class Media3MusicService : MediaLibraryService() {
         radioTopUpJob =
             lifecycleScope.launch(Dispatchers.IO) {
                 try {
-                    val manager = io.github.aedev.flow.player.EnhancedMusicPlayerManager
-                    val endpoint = radioEndpoint
-                    val continuation = radioContinuation
-                    val page =
-                        if (endpoint != null && continuation != null) {
-                            YouTube.next(endpoint, continuation).getOrNull()
-                        } else {
-                            val anchorId =
-                                MusicRadioPlanner
-                                    .nextAnchor(radioAnchors, usedRadioAnchors)
-                                    ?.also { usedRadioAnchors = usedRadioAnchors + it }
-                                    ?: (manager.automixItems.value.lastOrNull() ?: manager.queue.value.lastOrNull())
-                                        ?.videoId
-                                        ?.takeUnless(LocalMediaIds::isLocal)
-                                    ?: return@launch
-                            YouTube.next(WatchEndpoint(playlistId = "RDAMVM$anchorId")).getOrNull()
-                        }
-                    if (page == null) return@launch
-                    radioContinuation = page.continuation
-                    radioEndpoint = page.endpoint
-
-                    val mapped =
-                        page.items
-                            .mapNotNull { InnertubeMusicService.convertToMusicTrack(it) }
-                            .distinctBy { it.videoId }
-                    val tail = manager.automixItems.value.lastOrNull() ?: manager.queue.value.lastOrNull()
-                    val ranked =
-                        musicBrain.sequenceRadioBatch(
-                            musicBrain.rankTracks(mapped, "radio"),
-                            tail,
-                            MusicRadioPlanner.MAX_POOL_SIZE,
-                        )
-                    Log.d(TAG, "Radio pool topped up with ${ranked.size} tracks, continuation=${radioContinuation != null}")
-                    if (ranked.isNotEmpty()) {
-                        manager.appendAutomixItems(ranked)
-                        // If the queue ended while this fetch was in flight, feed it
-                        // now — no further transition will ever call maybeExtendRadio.
-                        // Re-entry is safe: this job is still active, so a nested
-                        // extendRadioPool() is a no-op.
-                        withContext(Dispatchers.Main) { maybeExtendRadio() }
-                    }
+                    topUpRadioPool()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.w(TAG, "Radio top-up failed: ${e.message}")
                 } finally {
                     io.github.aedev.flow.player.EnhancedMusicPlayerManager
                         .setRadioLoading(false)
                 }
+                withContext(Dispatchers.Main) { retryRadioIfStuck() }
             }
     }
+
+    private suspend fun topUpRadioPool(): Unit =
+        coroutineScope {
+            val manager = io.github.aedev.flow.player.EnhancedMusicPlayerManager
+            val similar = async { similarSongsForRadio() }
+            val endpoint = radioEndpoint
+            val continuation = radioContinuation
+            val page =
+                if (endpoint != null && continuation != null) {
+                    // A continuation that fails once is dropped, so the next refill moves on to an anchor.
+                    withTimeoutOrNull(RADIO_FETCH_TIMEOUT_MS) { YouTube.next(endpoint, continuation).getOrNull() }
+                        .also { if (it == null) radioContinuation = null }
+                } else {
+                    val anchorId =
+                        MusicRadioPlanner
+                            .nextAnchor(radioAnchors, usedRadioAnchors)
+                            ?.also { usedRadioAnchors = usedRadioAnchors + it }
+                            ?: (manager.automixItems.value.lastOrNull() ?: manager.queue.value.lastOrNull())
+                                ?.videoId
+                                ?.takeUnless(LocalMediaIds::isLocal)
+                    if (anchorId == null) {
+                        similar.cancel()
+                        return@coroutineScope
+                    }
+                    withTimeoutOrNull(RADIO_FETCH_TIMEOUT_MS) { YouTube.next(WatchEndpoint(playlistId = "RDAMVM$anchorId")).getOrNull() }
+                }
+            if (page == null) {
+                similar.cancel()
+                return@coroutineScope
+            }
+            radioContinuation = page.continuation
+            radioEndpoint = page.endpoint
+
+            val mapped =
+                page.items
+                    .mapNotNull { InnertubeMusicService.convertToMusicTrack(it) }
+                    .distinctBy { it.videoId }
+            val tail = manager.automixItems.value.lastOrNull() ?: manager.queue.value.lastOrNull()
+            val knownIds = (manager.queue.value + manager.automixItems.value).mapTo(HashSet()) { it.videoId }
+            val ranked =
+                MusicRadioPlanner.blendSimilar(
+                    musicBrain.sequenceRadioBatch(
+                        musicBrain.rankTracks(mapped, "radio"),
+                        tail,
+                        MusicRadioPlanner.MAX_POOL_SIZE,
+                    ),
+                    similar.await(),
+                    knownIds,
+                )
+            Log.d(TAG, "Radio pool topped up with ${ranked.size} tracks, continuation=${radioContinuation != null}")
+            if (ranked.isNotEmpty()) {
+                manager.appendAutomixItems(ranked)
+                // If the queue ended while this fetch was in flight, feed it
+                // now — no further transition will ever call maybeExtendRadio.
+                // Re-entry is safe: this job is still active, so a nested
+                // extendRadioPool() is a no-op.
+                withContext(Dispatchers.Main) { maybeExtendRadio() }
+            }
+        }
+
+    /**
+     * The queue has run out and the refill gave it nothing to play: no song change will ask again, so
+     * try a few more times, further apart each time. Appending anything, or a new station, resets it.
+     */
+    private fun retryRadioIfStuck() {
+        if (!::player.isInitialized || player.playbackState != Player.STATE_ENDED || radioResumeWhenAppended) return
+        val wait = MusicRadioPlanner.stallRetryDelayMs(radioStallRetries) ?: return
+        radioStallRetries++
+        radioRetryJob?.cancel()
+        radioRetryJob =
+            lifecycleScope.launch {
+                delay(wait)
+                maybeExtendRadio()
+            }
+    }
+
+    /**
+     * A few songs similar to the playing one, from one similarity lookup; empty when the mix is off
+     * or the lookup fails or is slow, so the station carries on with YouTube's own picks.
+     */
+    private suspend fun similarSongsForRadio(): List<MusicTrack> {
+        if (!radioSimilarMixEnabled || io.github.aedev.flow.player.EnhancedMusicPlayerManager.radioTuning.isTuned) return emptyList()
+        val manager = io.github.aedev.flow.player.EnhancedMusicPlayerManager
+        val seed = manager.currentTrack.value?.takeUnless { LocalMediaIds.isLocal(it.videoId) } ?: return emptyList()
+        val known = manager.queue.value + manager.automixItems.value
+        return try {
+            withTimeoutOrNull(RADIO_SIMILAR_TIMEOUT_MS) {
+                similarRadioSongs.forTrack(seed, known, musicBrain.hiddenArtists.value)
+            }.orEmpty()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Similar songs for radio failed: ${e.message}")
+            emptyList()
+        }
+    }
+
+    private fun resumeCard(session: MediaSession): ResumeCard =
+        resumeCard ?: ResumeCard(
+            context = this,
+            session = session,
+            commands =
+                MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
+                    .buildUpon()
+                    .add(CommandToggleShuffle)
+                    .add(CommandToggleRepeat)
+                    .add(CommandToggleLike)
+                    .add(CommandStop)
+                    .add(CommandSkipTo)
+                    .add(CommandHoldForNewQueue)
+                    .add(CommandArmSeek)
+                    .build(),
+            musicPlaying = ::isPlaybackActive,
+        ).also {
+            resumeCard = it
+            it.attach(lifecycleScope, prefs.resumeFromHeadphones)
+        }
 
     private fun updateNotification() {
         if (!::mediaLibrarySession.isInitialized) return
@@ -1918,9 +2198,17 @@ class Media3MusicService : MediaLibraryService() {
                 .setEnabled(true)
                 .build()
 
-        // The Android 13+ card shows only the first two overflow buttons next to previous and next;
-        // the rest stay for older notifications, Auto and Wear (#1347).
-        mediaLibrarySession.setMediaButtonPreferences(listOf(shuffleButton, repeatButton, likeButton, closeButton))
+        // The Android 13+ card shows only the first two overflow buttons next to previous and next, so
+        // the chosen two lead; the rest stay for Auto and Wear (#1347).
+        val extras = notificationButtons
+        mediaLibrarySession.setMediaButtonPreferences(
+            listOf(
+                NotificationButton.SHUFFLE to shuffleButton,
+                NotificationButton.REPEAT to repeatButton,
+                NotificationButton.LIKE to likeButton,
+                NotificationButton.CLOSE to closeButton,
+            ).sortedByDescending { (button, _) -> button in extras }.map { it.second },
+        )
     }
 
     @OptIn(UnstableApi::class)
@@ -2050,27 +2338,20 @@ class Media3MusicService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult {
             if (ProfileSwitchGate.isSwitching) return MediaSession.ConnectionResult.reject()
+            val card = resumeCard(session)
+            if (card.refuses(controller)) return MediaSession.ConnectionResult.reject()
             // Music started from the car joins the app's queue, with its saving, radio and learning,
             // even when the app was never opened (#1221).
             if (session.isCar(controller)) {
                 MusicServiceState.carConnected()
+                player.refreshSessionArtwork()
                 sessionLyrics?.carChanged()
                 io.github.aedev.flow.player.EnhancedMusicPlayerManager
                     .initialize(applicationContext, musicDownloads::isDownloaded)
             }
-            val validCommands =
-                MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
-                    .buildUpon()
-                    .add(CommandToggleShuffle)
-                    .add(CommandToggleRepeat)
-                    .add(CommandToggleLike)
-                    .add(CommandStop)
-                    .add(CommandSkipTo)
-                    .add(CommandHoldForNewQueue)
-                    .build()
             return MediaSession.ConnectionResult
                 .AcceptedResultBuilder(session)
-                .setAvailableSessionCommands(validCommands)
+                .setAvailableSessionCommands(card.commandsFor(controller))
                 .build()
         }
 
@@ -2092,6 +2373,7 @@ class Media3MusicService : MediaLibraryService() {
         ) {
             if (session.isCar(controller)) {
                 MusicServiceState.carDisconnected()
+                player.refreshSessionArtwork()
                 sessionLyrics?.carChanged()
             }
         }
@@ -2141,6 +2423,11 @@ class Media3MusicService : MediaLibraryService() {
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
 
+            if (customCommand.customAction == ACTION_ARM_SEEK) {
+                crossfader?.seekFade?.arm()
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+
             if (customCommand.customAction == ACTION_HOLD_FOR_NEW_QUEUE) {
                 val answer = SettableFuture.create<SessionResult>()
                 val reply = { held: Boolean ->
@@ -2156,72 +2443,6 @@ class Media3MusicService : MediaLibraryService() {
             }
 
             return super.onCustomCommand(session, controller, customCommand, args)
-        }
-    }
-
-    @OptIn(UnstableApi::class)
-    private inner class CustomNotificationProvider : DefaultMediaNotificationProvider(this@Media3MusicService) {
-        override fun getMediaButtons(
-            session: MediaSession,
-            playerCommands: Player.Commands,
-            customLayout: ImmutableList<CommandButton>,
-            showPauseButton: Boolean,
-        ): ImmutableList<CommandButton> {
-            val playPauseButton =
-                CommandButton
-                    .Builder(if (showPauseButton) CommandButton.ICON_PAUSE else CommandButton.ICON_PLAY)
-                    .setPlayerCommand(Player.COMMAND_PLAY_PAUSE)
-                    .setCustomIconResId(if (showPauseButton) R.drawable.ic_pause else R.drawable.ic_play)
-                    .setDisplayName(getString(if (showPauseButton) R.string.pause else R.string.play))
-                    .setEnabled(playerCommands.contains(Player.COMMAND_PLAY_PAUSE))
-                    .build()
-
-            val prevButton =
-                CommandButton
-                    .Builder(CommandButton.ICON_PREVIOUS)
-                    .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS)
-                    .setCustomIconResId(R.drawable.ic_previous)
-                    .setDisplayName(getString(R.string.previous))
-                    .setEnabled(playerCommands.contains(Player.COMMAND_SEEK_TO_PREVIOUS))
-                    .build()
-
-            val nextButton =
-                CommandButton
-                    .Builder(CommandButton.ICON_NEXT)
-                    .setPlayerCommand(Player.COMMAND_SEEK_TO_NEXT)
-                    .setCustomIconResId(R.drawable.ic_next)
-                    .setDisplayName(getString(R.string.next))
-                    .setEnabled(playerCommands.contains(Player.COMMAND_SEEK_TO_NEXT))
-                    .build()
-
-            var shuffleButton: CommandButton? = null
-            var repeatButton: CommandButton? = null
-            var likeButton: CommandButton? = null
-            var closeButton: CommandButton? = null
-
-            for (button in customLayout) {
-                if (button.sessionCommand?.customAction == ACTION_TOGGLE_SHUFFLE) {
-                    shuffleButton = button
-                } else if (button.sessionCommand?.customAction == ACTION_TOGGLE_REPEAT) {
-                    repeatButton = button
-                } else if (button.sessionCommand?.customAction == ACTION_TOGGLE_LIKE) {
-                    likeButton = button
-                } else if (button.sessionCommand?.customAction == ACTION_STOP) {
-                    closeButton = button
-                }
-            }
-
-            val builder = ImmutableList.builder<CommandButton>()
-
-            likeButton?.let { builder.add(it) }
-            shuffleButton?.let { builder.add(it) }
-            builder.add(prevButton)
-            builder.add(playPauseButton)
-            builder.add(nextButton)
-            repeatButton?.let { builder.add(it) }
-            closeButton?.let { builder.add(it) }
-
-            return builder.build()
         }
     }
 }

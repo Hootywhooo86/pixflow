@@ -21,7 +21,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-internal enum class DescriptionDateKind { UPLOADED, PREMIERED, STREAMED }
+internal enum class DescriptionDateKind { UPLOADED, PREMIERED, STREAMED, STARTED }
 
 /** What the description's date card can say: a calendar day, or only an age. */
 internal sealed interface DescriptionDate {
@@ -50,6 +50,7 @@ internal fun readDescriptionDate(
         when {
             text.startsWith("premiered ", ignoreCase = true) -> DescriptionDateKind.PREMIERED
             text.startsWith("streamed ", ignoreCase = true) -> DescriptionDateKind.STREAMED
+            text.startsWith("started streaming ", ignoreCase = true) -> DescriptionDateKind.STARTED
             else -> DescriptionDateKind.UPLOADED
         }
     return DescriptionDate.Aged(withoutStreamOrPremiereWords(text), kind)
@@ -64,11 +65,23 @@ internal fun readDescriptionDate(
 internal fun fallbackFactoids(
     video: Video,
     descriptionPage: VideoDescriptionPage?,
+    showLikes: Boolean = true,
+    isLive: Boolean = false,
 ): List<VideoDescriptionFactoid> {
     val locale = Locale.getDefault()
-    val dateText = descriptionPage?.publishedDateText ?: video.uploadDate
+    // A live video's count and age are kept current on the video itself (#2817); the description
+    // page holds them as they were when it loaded.
+    val pageDate = descriptionPage?.publishedDateText
+    val dateText = if (isLive) video.uploadDate ?: pageDate else pageDate ?: video.uploadDate
+    val viewCount = descriptionPage?.viewCount?.takeUnless { isLive } ?: video.viewCount
+    val read =
+        if (isLive) {
+            DescriptionDate.Aged(withoutStreamOrPremiereWords(dateText.orEmpty()), DescriptionDateKind.STARTED)
+        } else {
+            readDescriptionDate(dateText, video.timestamp, video.timestampIsExact)
+        }
     val date =
-        when (val read = readDescriptionDate(dateText, video.timestamp, video.timestampIsExact)) {
+        when (read) {
             is DescriptionDate.OnDay -> {
                 val day = Instant.ofEpochMilli(read.timestampMs).atZone(ZoneId.systemDefault())
                 VideoDescriptionFactoid(
@@ -84,6 +97,7 @@ internal fun fallbackFactoids(
                             date = read.ageText,
                             mode = DateDisplayMode.RELATIVE,
                             style = DateFormatStyle.SYSTEM,
+                            labels = rememberDateLabels(),
                             timestampFallbackMs = video.timestamp,
                             locale = locale,
                             timestampIsExact = video.timestampIsExact,
@@ -92,19 +106,22 @@ internal fun fallbackFactoids(
                         when (read.kind) {
                             DescriptionDateKind.PREMIERED -> stringResource(R.string.description_premiered)
                             DescriptionDateKind.STREAMED -> stringResource(R.string.description_streamed)
+                            DescriptionDateKind.STARTED -> stringResource(R.string.description_started_streaming)
                             DescriptionDateKind.UPLOADED -> stringResource(R.string.uploaded)
                         },
                 )
             }
         }
-    return listOf(
+    val likes =
         VideoDescriptionFactoid(
             value = formatLikeCount(video.likeCount.toInt()),
             label = stringResource(R.string.likes),
-        ),
+        )
+    return listOfNotNull(
+        likes.takeIf { showLikes },
         VideoDescriptionFactoid(
-            value = NumberFormat.getIntegerInstance(locale).format(descriptionPage?.viewCount ?: video.viewCount),
-            label = stringResource(R.string.views),
+            value = NumberFormat.getIntegerInstance(locale).format(viewCount),
+            label = stringResource(if (isLive) R.string.live_watching_now else R.string.views),
         ),
         date,
     )

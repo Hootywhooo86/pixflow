@@ -16,6 +16,7 @@ enum class SettingsDestination(
     /** The settings list itself, for options that live directly on it such as Deep Flow. */
     HOME("home", R.string.settings_title),
     TASTE("taste", R.string.taste_title),
+    INTERESTS("interests", R.string.taste_all_interests_title, TASTE),
     HIDDEN_CONTENT("hidden_content", R.string.taste_hidden_title, TASTE),
     FAVOURITE_ARTISTS("favourite_artists", R.string.favourite_artists_title, TASTE),
     DISCOVER_CHANNELS("discover_channels", R.string.discover_channels_title, TASTE),
@@ -40,6 +41,7 @@ enum class SettingsDestination(
     TOPICS("topics", R.string.settings_topics_title),
     INTEGRATIONS("integrations", R.string.settings_integrations_title),
     SCROBBLING("scrobbling", R.string.scrobbling_title, INTEGRATIONS),
+    DISCORD_PRESENCE("discord_presence", R.string.discord_customize_title, INTEGRATIONS),
     BACKUP("backup", R.string.settings_backup_title),
     FAMILY("family", R.string.family_title),
     QUEST("quest", R.string.quest_title),
@@ -49,6 +51,7 @@ enum class SettingsDestination(
     HISTORY("history", R.string.settings_history_title),
     DOWNLOADS("downloads", R.string.settings_downloads_title),
     LOCAL_MEDIA("local_media", R.string.settings_local_media_title, DOWNLOADS),
+    CHANNEL_AUTO_DOWNLOAD("channel_auto_download", R.string.channel_auto_download_title, DOWNLOADS),
     NOTIFICATIONS("notifications", R.string.settings_header_notifications),
     NETWORK("network", R.string.settings_network_title),
     WELLBEING("wellbeing", R.string.settings_wellbeing_title),

@@ -5,6 +5,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,10 +15,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.model.PlaylistInfo
+import io.github.aedev.flow.ui.components.shared.AccountPlaylistOptions
+import io.github.aedev.flow.ui.components.shared.CollectionCoverLabels
+import io.github.aedev.flow.ui.components.shared.CollectionCoverSheet
 import io.github.aedev.flow.ui.components.shared.CollectionEditDialog
 import io.github.aedev.flow.ui.components.shared.CollectionTarget
+import io.github.aedev.flow.ui.components.shared.CoverCandidate
 import io.github.aedev.flow.ui.components.shared.DeleteCollectionDialog
 import io.github.aedev.flow.ui.components.shared.FlowAlertDialog
 import io.github.aedev.flow.ui.components.shared.MergeIntoCollectionSheet
@@ -29,6 +35,8 @@ internal sealed interface PlaylistDialog {
     data object Edit : PlaylistDialog
 
     data object Delete : PlaylistDialog
+
+    data object Cover : PlaylistDialog
 
     data object AddAll : PlaylistDialog
 
@@ -47,23 +55,58 @@ internal fun PlaylistDetailDialogs(
     onDeleted: () -> Unit,
     onRemovedSelected: () -> Unit,
 ) {
+    val downloadChoice by viewModel.downloadChoice.collectAsStateWithLifecycle()
+    downloadChoice?.let { PlaylistDownloadSheet(it, onDownload = viewModel::confirmDownload, onDismiss = viewModel::dismissDownloadChoice) }
+
     when (dialog) {
         null -> {
             Unit
         }
 
         PlaylistDialog.Edit -> {
+            var privacy by remember { mutableStateOf(uiState.accountPrivacy) }
             CollectionEditDialog(
                 title = stringResource(R.string.edit_playlist_action),
                 confirmLabel = stringResource(R.string.action_save),
                 initialName = uiState.playlistName,
                 initialDescription = uiState.description,
                 icon = Icons.Default.Edit,
+                extra =
+                    privacy?.let { shown ->
+                        {
+                            AccountPlaylistOptions(viewModel.playlistId, uiState.accountPrivacy, shown, onSelect = {
+                                privacy =
+                                    it
+                            })
+                        }
+                    },
                 onDismiss = onDismiss,
                 onConfirm = { name, description ->
-                    viewModel.updatePlaylist(name, description)
+                    viewModel.updatePlaylist(name, description, privacy)
                     onDismiss()
                 },
+            )
+        }
+
+        PlaylistDialog.Cover -> {
+            CollectionCoverSheet(
+                automaticCover = uiState.videos.firstOrNull()?.thumbnailUrl,
+                hasCustomCover = uiState.customCover != null,
+                candidates =
+                    remember(uiState.videos) {
+                        uiState.videos.distinctBy { it.id }.map { CoverCandidate(it.id, it.title, it.thumbnailUrl) }
+                    },
+                labels =
+                    CollectionCoverLabels(
+                        automaticSupporting = stringResource(R.string.playlist_cover_first_video),
+                        fromEntries = stringResource(R.string.playlist_cover_from_video),
+                        entriesIcon = Icons.Rounded.VideoLibrary,
+                    ),
+                placeholder = Icons.Rounded.VideoLibrary,
+                onAutomatic = { viewModel.setCover(null) },
+                onCandidate = { viewModel.setCover(it.id) },
+                onImage = viewModel::setCoverImage,
+                onDismiss = onDismiss,
             )
         }
 

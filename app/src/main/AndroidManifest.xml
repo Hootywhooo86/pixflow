@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Fallback popup player for devices whose ROM does not expose native Android PiP. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -66,6 +67,11 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
         </intent>
+        <!-- Apps a link can be shared to, so the share sheet can show the ones picked before (#2589). -->
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
         <!-- Translator apps, for Translate on comments and descriptions and in the text selection menu (#892). -->
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT" />
@@ -73,6 +79,24 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.TRANSLATE" />
+        </intent>
+        <!-- The document pickers, so file and folder rows hide where only a stub (or nothing) answers them. -->
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT" />
+            <category android:name="android.intent.category.OPENABLE" />
+            <data android:mimeType="*/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.CREATE_DOCUMENT" />
+            <category android:name="android.intent.category.OPENABLE" />
+            <data android:mimeType="*/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT_TREE" />
+        </intent>
+        <!-- Speech input apps, so search hides the mic when none is installed (#2252). -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
     </queries>
 
@@ -90,6 +114,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Flow"
         android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:resizeableActivity="true"
         android:requestLegacyExternalStorage="true"
         android:enableOnBackInvokedCallback="true">
@@ -167,6 +192,7 @@
                 <data android:pathPrefix="/c" />
                 <data android:pathPrefix="/user" />
                 <data android:pathPrefix="/@" />
+                <data android:pathPrefix="/post/" />
             </intent-filter>
 
             <intent-filter>
@@ -280,6 +306,12 @@
             android:name=".data.video.downloader.work.DownloadActionReceiver"
             android:exported="false" />
 
+        <!-- Android 14+: the download queue as a user-initiated data transfer job. -->
+        <service
+            android:name=".data.video.downloader.work.DownloadJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Device Sync (FLOW-SYNC/1) foreground service: keeps the LAN WebSocket
              transfer alive while the screen is off / app is backgrounded. -->
         <service
@@ -314,6 +346,10 @@
 
         <!-- Time Management Reminder Receiver -->
         <receiver
+            android:name=".platform.ShareTargetChosenReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".notification.ReminderReceiver"
             android:enabled="true"
             android:exported="false" />
@@ -330,6 +366,14 @@
             android:launchMode="singleInstance"
             android:taskAffinity="${applicationId}.lockscreen"
             android:theme="@style/Theme.Flow" />
+        <!-- Where a launcher's profile shortcut lands (#2446). The system starts it as Flow itself. -->
+        <activity
+            android:name=".platform.shortcuts.ProfileShortcutActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
         <activity
             android:name=".widget.config.WidgetConfigActivity"
             android:exported="true"
@@ -685,6 +729,202 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_expressive_pill"
             android:roundIcon="@mipmap/ic_launcher_expressive_pill_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Clapper (Art) -->
+        <activity-alias
+            android:name=".IconArtClapper"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_clapper"
+            android:roundIcon="@mipmap/ic_launcher_clapper"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Clapper Dark (Art) -->
+        <activity-alias
+            android:name=".IconArtClapperDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_clapper_dark"
+            android:roundIcon="@mipmap/ic_launcher_clapper_dark"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Neon (Art) -->
+        <activity-alias
+            android:name=".IconArtNeon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_neon"
+            android:roundIcon="@mipmap/ic_launcher_neon"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Aurora (Art) -->
+        <activity-alias
+            android:name=".IconArtAurora"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_aurora"
+            android:roundIcon="@mipmap/ic_launcher_aurora"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Mallow (Art) -->
+        <activity-alias
+            android:name=".IconArtMallow"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_mallow"
+            android:roundIcon="@mipmap/ic_launcher_mallow"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Wafer (Art) -->
+        <activity-alias
+            android:name=".IconArtWafer"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_wafer"
+            android:roundIcon="@mipmap/ic_launcher_wafer"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Baklava (Art) -->
+        <activity-alias
+            android:name=".IconArtBaklava"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_baklava"
+            android:roundIcon="@mipmap/ic_launcher_baklava"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Gummy (Art) -->
+        <activity-alias
+            android:name=".IconArtGummy"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_gummy"
+            android:roundIcon="@mipmap/ic_launcher_gummy"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Donut (Art) -->
+        <activity-alias
+            android:name=".IconArtDonut"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_donut"
+            android:roundIcon="@mipmap/ic_launcher_donut"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Candy Cane (Art) -->
+        <activity-alias
+            android:name=".IconArtCandyCane"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_cane"
+            android:roundIcon="@mipmap/ic_launcher_cane"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Telly (Art) -->
+        <activity-alias
+            android:name=".IconArtTelly"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_telly"
+            android:roundIcon="@mipmap/ic_launcher_telly"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Mixtape (Art) -->
+        <activity-alias
+            android:name=".IconArtMixtape"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_mixtape"
+            android:roundIcon="@mipmap/ic_launcher_mixtape"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Bauhaus (Art) -->
+        <activity-alias
+            android:name=".IconArtBauhaus"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_bauhaus"
+            android:roundIcon="@mipmap/ic_launcher_bauhaus"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Tide (Art) -->
+        <activity-alias
+            android:name=".IconArtTide"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_tide"
+            android:roundIcon="@mipmap/ic_launcher_tide"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

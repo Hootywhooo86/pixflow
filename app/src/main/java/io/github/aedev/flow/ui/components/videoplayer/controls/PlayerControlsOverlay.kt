@@ -18,8 +18,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aedev.flow.R
+import io.github.aedev.flow.data.local.IdleProgressBar
 import io.github.aedev.flow.data.local.PlayerOverlayPreferences
 import io.github.aedev.flow.data.local.PlayerPreferences
+import io.github.aedev.flow.data.local.SeekBarDrag
 import io.github.aedev.flow.player.EnhancedPlayerManager
 import io.github.aedev.flow.ui.theme.PlayerScrim
 import io.github.aedev.flow.utils.formatMultiplierLabel
@@ -50,6 +52,7 @@ internal fun PlayerControlsOverlay(
     bufferedPercentage: Float = 0f,
     windowInsets: WindowInsets = WindowInsets.systemBars,
     isLayerPlaced: () -> Boolean = { true },
+    hideAtOnce: Boolean = false,
 ) {
     val resizeModes =
         listOf(
@@ -66,6 +69,16 @@ internal fun PlayerControlsOverlay(
             onScrubbingChange = actions.onScrubbingChange,
         )
     val isScrubbing = scrubController.isScrubbing
+    val fineScrub =
+        rememberFineScrubController(
+            storyboard = state.storyboard,
+            durationMs = state.duration,
+            isLive = state.isLive,
+            isPlaying = state.isPlaying,
+            positionProvider = scrubController.displayedPosition,
+            onPlayPause = actions.onPlayPause,
+            onScrubFinished = scrubController.onScrubFinished,
+        )
     val displayedPosition = scrubController.displayedPosition
     val onScrubProgress = scrubController.onScrubProgress
     val onScrubFinished = scrubController.onScrubFinished
@@ -92,18 +105,29 @@ internal fun PlayerControlsOverlay(
     val overlayPreferences by playerPreferences.overlayPreferences.collectAsStateWithLifecycle(
         initialValue = remember { PlayerOverlayPreferences() },
     )
+    val relativeSeekDrag = overlayPreferences.seekBarDrag == SeekBarDrag.FROM_PLAYHEAD
     val sponsorSegmentColors =
         remember(overlayPreferences.sponsorCategoryColors) {
             overlayPreferences.sponsorCategoryColors.mapValues { (_, argb) -> Color(argb) }
         }
-    val overlayCommentsEnabled = overlayPreferences.commentsEnabled
     val fullscreenSeekbarHorizontalPaddingDp = overlayPreferences.fullscreenSeekbarHorizontalPaddingDp
     val portraitSeekbarHorizontalPaddingDp = overlayPreferences.portraitSeekbarHorizontalPaddingDp
     val isFullscreen = state.isFullscreen
     val isPortraitFullscreen = isFullscreen && state.isPortraitFullscreen
     val isLandscapeFullscreen = isFullscreen && !isPortraitFullscreen
-    // The stage hands this overlay no insets, so landscape fullscreen clears the camera cutout
-    // itself: the side one on phones, the top one on tablets (#968).
+    val actionPlacement =
+        fullscreenActionPlacement(
+            rowEnabled = overlayPreferences.fullscreenActionsEnabled,
+            isFullscreen = isFullscreen,
+            isPortraitFullscreen = isPortraitFullscreen,
+            commentsButtonEnabled = overlayPreferences.commentsEnabled,
+            isCommentsAvailable = state.isCommentsAvailable,
+            isLiveChatAvailable = state.isLiveChatAvailable,
+            isChatPanelOpen = state.isChatPanelOpen,
+        )
+    // The stage hands this overlay no insets, so the controls clear the camera cutout themselves:
+    // the side one on phones in landscape, the top one on tablets (#968), and any side or bottom
+    // one in portrait, as on a flip phone's cover screen (#2749).
     val cutoutPadding = WindowInsets.displayCutout.asPaddingValues()
     val cutoutHorizontalPadding =
         maxOf(
@@ -116,41 +140,41 @@ internal fun PlayerControlsOverlay(
     // Eased rather than switched (#1065). Leaving fullscreen flips this flag immediately, but the
     // window only turns a few hundred milliseconds later, so a hard switch repainted the controls
     // with portrait insets while the window was still landscape — the seek bar visibly snapping out
-    // to the edges before anything rotated. Easing carries them across that gap instead.
+    // to the edges before anything rotated. Easing carries them across that gap instead. The eased
+    // values are functions read in the layout phase, so the ease does not recompose the overlay.
     val fullscreenSeekbarBottomPadding =
-        animatedInset(
+        rememberEasedInset(
             target =
-                when {
-                    isPortraitFullscreen -> 12.dp
-                    isFullscreen -> 30.dp
-                    else -> 0.dp
-                },
-            label = "seekbarBottomPadding",
+                playerSeekbarBottomPadding(
+                    isFullscreen,
+                    isPortraitFullscreen,
+                    cutoutPadding.calculateBottomPadding(),
+                    hasActionRow = actionPlacement.showRow,
+                ),
         )
     val bottomControlHorizontalPadding =
-        animatedInset(
-            target =
-                when {
-                    isPortraitFullscreen -> 16.dp
-                    isFullscreen -> maxOf(56.dp, cutoutHorizontalPadding)
-                    else -> 12.dp
-                },
-            label = "bottomControlPadding",
+        rememberEasedInset(
+            target = playerBottomControlsSidePadding(isFullscreen, isPortraitFullscreen, cutoutHorizontalPadding),
         )
-    val topControlHorizontalPadding = (bottomControlHorizontalPadding - OverlayActionIconInset).coerceAtLeast(0.dp)
+    val topControlHorizontalPadding =
+        remember(bottomControlHorizontalPadding) { { (bottomControlHorizontalPadding() - OverlayActionIconInset).coerceAtLeast(0.dp) } }
     val topControlVerticalPadding = playerTopBarVerticalPadding(isFullscreen)
     val fullscreenTopPadding = playerTopBarTopPadding(isFullscreen, isPortraitFullscreen, cutoutPadding.calculateTopPadding())
     val seekbarHorizontalPadding =
-        animatedInset(
+        rememberEasedInset(
             target =
                 if (isLandscapeFullscreen) {
                     maxOf(fullscreenSeekbarHorizontalPaddingDp.dp, cutoutHorizontalPadding)
                 } else {
-                    portraitSeekbarHorizontalPaddingDp.dp
+                    maxOf(portraitSeekbarHorizontalPaddingDp.dp, cutoutHorizontalPadding)
                 },
-            label = "seekbarHorizontalPadding",
         )
-    val pillsRowMinHeight = if (isFullscreen) PlayerTopBarRowMinHeight else 30.dp
+    val pillsRowMinHeight =
+        when {
+            actionPlacement.showRow -> OverlayPillHeight
+            isFullscreen -> PlayerTopBarRowMinHeight
+            else -> 30.dp
+        }
     val chapterMaxWidth = if (isLandscapeFullscreen) 200.dp else 96.dp
     val qualityBadge = remember(state.qualityLabel) { state.qualityLabel?.let(::compactPlayerQualityBadge) }
     val compactQualityLabel = qualityBadge?.let { playerQualityBadgeLabel(it) }
@@ -199,6 +223,8 @@ internal fun PlayerControlsOverlay(
         )
 
     val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    // No duration is the bar's live-without-a-window form: a plain band with nothing to drag.
+    val barDuration = if (state.isSeekLocked) 0L else state.duration
     // A scrub, a seek swipe, a speed boost or a pinch each clear the overlay down to the bar and what sits on it:
     // whatever the gesture is showing has the picture to itself for as long as it lasts.
     val isCleared = isScrubbing || state.isGestureReadoutActive
@@ -220,12 +246,17 @@ internal fun PlayerControlsOverlay(
         val isVisible = state.isVisible
         val controlsAlpha = remember { Animatable(if (isVisible) 1f else 0f) }
         var controlsPlaced by remember { mutableStateOf(isVisible) }
+        val hiddenAtOnce by rememberUpdatedState(hideAtOnce)
         LaunchedEffect(isVisible) {
             if (isVisible) controlsPlaced = true
-            controlsAlpha.animateTo(
-                targetValue = if (isVisible) 1f else 0f,
-                animationSpec = fadeSpec,
-            )
+            if (!isVisible && hideAtOnce) {
+                controlsAlpha.snapTo(0f)
+            } else {
+                controlsAlpha.animateTo(
+                    targetValue = if (isVisible) 1f else 0f,
+                    animationSpec = fadeSpec,
+                )
+            }
             if (!isVisible) controlsPlaced = false
         }
         // The one signal that anything inside this layer is actually on screen: the placement flag
@@ -238,7 +269,7 @@ internal fun PlayerControlsOverlay(
             modifier =
                 Modifier
                     .matchParentSize()
-                    .graphicsLayer { alpha = controlsAlpha.value }
+                    .graphicsLayer { alpha = if (hiddenAtOnce) 0f else controlsAlpha.value }
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
                         layout(placeable.width, placeable.height) {
@@ -261,7 +292,7 @@ internal fun PlayerControlsOverlay(
                 PlayerLockedControls(
                     isOverlayVisible = isLockOverlayVisible,
                     positionProvider = displayedPosition,
-                    duration = state.duration,
+                    duration = barDuration,
                     isLive = state.isLive,
                     isFullscreen = isFullscreen,
                     showRemainingTime = state.showRemainingTime,
@@ -272,6 +303,7 @@ internal fun PlayerControlsOverlay(
                     seekbarBottomPadding = fullscreenSeekbarBottomPadding,
                     onRevealUnlock = revealLockOverlay,
                     onUnlock = actions.onTouchLockToggle,
+                    isPlaying = state.isPlaying,
                 )
             } else {
                 if (!hideControlsForLoading) {
@@ -294,12 +326,13 @@ internal fun PlayerControlsOverlay(
                             isSponsorBlockAvailable = state.isSponsorBlockAvailable,
                             isSponsorBlockOffForVideo = state.isSponsorBlockOffForVideo,
                             isCasting = state.isCasting,
+                            isSoundOnly = state.isSoundOnly,
                             isSubtitlesEnabled = state.isSubtitlesEnabled,
                             isAutoplayOn = state.autoplayEnabled,
                             isLooping = state.isLooping,
                             isSleepTimerActive = state.isSleepTimerActive,
                             lockModeEnabled = state.lockModeEnabled,
-                            isLiveChatAvailable = state.isLiveChatAvailable,
+                            isLiveChatAvailable = actionPlacement.topBarShowsLiveChat,
                             hasQueue = state.hasQueue,
                             topPadding = fullscreenTopPadding,
                             horizontalPadding = topControlHorizontalPadding,
@@ -340,16 +373,12 @@ internal fun PlayerControlsOverlay(
                 if (!hideControlsForLoading) {
                     PlayerBottomBar(
                         positionProvider = displayedPosition,
-                        duration = state.duration,
+                        duration = barDuration,
                         isLive = state.isLive,
                         isFullscreen = isFullscreen,
                         isPortraitFullscreen = isPortraitFullscreen,
                         showRemainingTime = state.showRemainingTime,
-                        showCommentsButton =
-                            overlayCommentsEnabled &&
-                                state.isCommentsAvailable &&
-                                isFullscreen &&
-                                !isPortraitFullscreen,
+                        showCommentsButton = actionPlacement.pillShowsComments,
                         isCommentsPanelOpen = state.isCommentsPanelOpen,
                         currentChapter = currentChapter,
                         compactQualityLabel = compactQualityLabel,
@@ -359,10 +388,29 @@ internal fun PlayerControlsOverlay(
                         actions = actions,
                         onScrubProgress = onScrubProgress,
                         onScrubFinished = onScrubFinished,
-                        isScrubbing = scrubController.isScrubbing,
+                        // Fine mode shows its own frames; the bar's scrub read-out would sit behind them.
+                        isScrubbing = scrubController.isScrubbing && fineScrub.session == null,
                         hidePills = isCleared,
                         isLayerVisible = isLayerOnScreen,
                         modifier = Modifier.align(Alignment.BottomCenter),
+                        onFineScrub = fineScrub.open,
+                        isPlaying = state.isPlaying,
+                        hangsBelowVideo = overlayPreferences.idleProgressBar == IdleProgressBar.BELOW_VIDEO && !isFullscreen,
+                        relativeDrag = relativeSeekDrag,
+                        belowSeekbar =
+                            if (actionPlacement.showRow) {
+                                {
+                                    PlayerActionRow(
+                                        likeState = state.likeState,
+                                        isSaved = state.isSaved,
+                                        showComments = actionPlacement.rowShowsComments,
+                                        showLiveChat = actionPlacement.rowShowsLiveChat,
+                                        actions = actions,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                     )
                 }
 
@@ -379,33 +427,17 @@ internal fun PlayerControlsOverlay(
             visible = !isVisible && !isFullscreen && !isInitialLoading && !state.isTouchLocked,
             fadeSpec = fadeSpec,
             positionProvider = displayedPosition,
-            duration = state.duration,
+            duration = barDuration,
             isLive = state.isLive,
             content = seekbarContent,
             horizontalPadding = seekbarHorizontalPadding,
             onScrubProgress = onScrubProgress,
             onScrubFinished = onScrubFinished,
             isScrubbing = scrubController.isScrubbing,
+            relativeDrag = relativeSeekDrag,
         )
-    }
-}
 
-/**
- * Eases one of the control insets between its fullscreen and windowed values (#1065).
- *
- * On an effects spec, not a spatial one: the Expressive spatial springs overshoot their target,
- * and an inset that undershoots zero on the way down is a negative padding, which Modifier.padding
- * rejects outright. The clamp keeps that true even if the theme's spec is changed later.
- */
-@Composable
-private fun animatedInset(
-    target: Dp,
-    label: String,
-): Dp {
-    val value by animateDpAsState(
-        targetValue = target,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = label,
-    )
-    return value.coerceAtLeast(0.dp)
+        FineScrubLayer(controller = fineScrub, durationMs = state.duration, onScrubProgress = onScrubProgress)
+        ChapterTickEffect(isScrubbing = isScrubbing, positionProvider = displayedPosition, chapters = state.chapters)
+    }
 }

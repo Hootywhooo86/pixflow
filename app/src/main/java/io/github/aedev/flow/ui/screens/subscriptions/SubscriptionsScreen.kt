@@ -2,7 +2,6 @@ package io.github.aedev.flow.ui.screens.subscriptions
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
@@ -10,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -40,19 +41,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.local.HomeFeedColumns
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.model.Channel
 import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.data.shorts.queue.ShortsQueueSource
+import io.github.aedev.flow.ui.OnTabReselected
 import io.github.aedev.flow.ui.components.layout.LocalFlowBottomInsets
 import io.github.aedev.flow.ui.components.layout.floatAboveBottomChrome
+import io.github.aedev.flow.ui.components.layout.navigation.FlowTab
+import io.github.aedev.flow.ui.components.layout.topbar.FlowScrollAwayLayout
 import io.github.aedev.flow.ui.components.layout.topbar.FlowSearchTopBar
 import io.github.aedev.flow.ui.components.layout.topbar.FlowTopBar
+import io.github.aedev.flow.ui.components.layout.topbar.rememberFlowScrollAwayState
+import io.github.aedev.flow.ui.components.shared.AccountRefreshViewModel
 import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.ui.pixel.IconButton
+import io.github.aedev.flow.ui.utils.reachUnderStatusBar
+import io.github.aedev.flow.ui.utils.rememberPickerLauncher
 import kotlinx.coroutines.launch
 
 @Composable
@@ -60,20 +70,27 @@ fun SubscriptionsScreen(
     onVideoClick: (Video) -> Unit,
     onShortClick: (ShortsQueueSource) -> Unit = {},
     onChannelClick: (Channel) -> Unit = {},
+    onOpenSearch: () -> Unit = {},
+    showGlobalSearchAction: Boolean = true,
     modifier: Modifier = Modifier,
     openMusicSubscriptions: Boolean = false,
     onMusicSubscriptionsOpened: () -> Unit = {},
     viewModel: SubscriptionsViewModel = sharedSubscriptionsViewModel(),
+    accountRefresh: AccountRefreshViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val columnPreference by remember(context) { PlayerPreferences(context) }
-        .homeFeedColumns
-        .collectAsStateWithLifecycle(HomeFeedColumns.AUTO)
+    val preferences = remember(context) { PlayerPreferences(context) }
+    val columnPreference by preferences.homeFeedColumns.collectAsStateWithLifecycle(HomeFeedColumns.AUTO)
+    val topBarHideOnScroll by preferences.topBarHideOnScroll.collectAsStateWithLifecycle(initialValue = true)
+    val searchOpensGlobal by preferences.subsSearchOpensGlobal.collectAsStateWithLifecycle(initialValue = false)
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val feedGridState = rememberLazyGridState()
     val postsListState = rememberLazyListState()
+    val headerState = rememberFlowScrollAwayState()
+    val headerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    OnTabReselected(FlowTab.Subscriptions.route) { headerState.show(headerSpec) }
     var showPosts by rememberSaveable { mutableStateOf(false) }
 
     var isManagingSubs by rememberSaveable { mutableStateOf(false) }
@@ -98,7 +115,7 @@ fun SubscriptionsScreen(
     BackHandler(enabled = isManagingSubs, onBack = closeManage)
 
     val importLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        rememberPickerLauncher(ActivityResultContracts.GetContent()) { uri: Uri? ->
             uri?.let {
                 viewModel.importNewPipeBackup(it)
                 scope.launch {
@@ -113,17 +130,22 @@ fun SubscriptionsScreen(
     val sortedChannels = channels.sorted
     val topChannels = channels.quickAccess
     val videos = uiState.recentVideos
+    val olderVideos = viewModel.groupBacklog.videos.collectAsLazyPagingItems()
+    val servesOlderVideos = !uiState.isLoading && viewModel.groupBacklog.servesSelection(uiState)
     SubscriptionsFeedEffects(
         viewModel = viewModel,
         feedGridState = feedGridState,
         videos = videos,
         isManagingSubs = isManagingSubs,
+        refreshWhenOpened = uiState.refreshWhenOpened,
     )
 
     Scaffold(
+        modifier = Modifier.reachUnderStatusBar(),
         topBar = {
             if (isManagingSubs) {
                 FlowSearchTopBar(
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars),
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
                     onClose = closeManage,
@@ -172,26 +194,6 @@ fun SubscriptionsScreen(
                         }
                     },
                 )
-            } else {
-                FlowTopBar(
-                    title = stringResource(R.string.top_bar_subscriptions_title),
-                    crowded = true,
-                    actions = {
-                        IconButton(onClick = { viewModel.toggleViewMode() }) {
-                            Icon(
-                                imageVector =
-                                    if (uiState.isFullWidthView) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
-                                contentDescription = stringResource(R.string.toggle_view_mode),
-                            )
-                        }
-                        IconButton(onClick = { openManage(false) }) {
-                            Icon(
-                                imageVector = Icons.Outlined.Search,
-                                contentDescription = stringResource(R.string.search_subscriptions),
-                            )
-                        }
-                    },
-                )
             }
         },
         snackbarHost = {
@@ -216,11 +218,14 @@ fun SubscriptionsScreen(
                         onChannelClick = onChannelClick,
                         onNotificationChange = viewModel::updateNotificationState,
                         onShortsExcludeChange = viewModel::setShortsChannelExcluded,
+                        autoDownloadChannelIds = uiState.autoDownloadChannelIds,
+                        onAutoDownloadChange = viewModel::setChannelAutoDownload,
                         showsMusic = manageShowsMusic,
                         onShowsMusicChange = { manageShowsMusic = it },
                         pinnedIds = uiState.pinnedChannelIds,
                         onTogglePin = viewModel::togglePin,
                         onPinnedOrderChanged = viewModel::setPinnedOrder,
+                        groupsEnabled = uiState.groupsEnabled,
                         onUnsubscribe = { channel ->
                             scope.launch {
                                 unsubscribeWithUndo(
@@ -234,51 +239,92 @@ fun SubscriptionsScreen(
                             }
                         },
                     )
-                } else if (uiState.subscribedChannels.isEmpty()) {
-                    SubscriptionsEmptyState(modifier = Modifier.fillMaxSize())
-                } else if (showPosts && uiState.showPostsChip) {
-                    SubscriptionPostsContent(
-                        channelIds = uiState.selectedGroupScope(),
-                        listState = postsListState,
-                        onChannelClick = onChannelClick,
-                        onVideoClick = onVideoClick,
+                } else {
+                    FlowScrollAwayLayout(
+                        state = headerState,
+                        hideOnScroll = topBarHideOnScroll,
                         header = {
-                            SubscriptionsFeedHeader(
+                            FlowTopBar(
+                                title = stringResource(R.string.top_bar_subscriptions_title),
+                                crowded = true,
+                                actions = {
+                                    IconButton(onClick = { viewModel.toggleViewMode() }) {
+                                        Icon(
+                                            imageVector =
+                                                if (uiState.isFullWidthView) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
+                                            contentDescription = stringResource(R.string.toggle_view_mode),
+                                        )
+                                    }
+                                    if (!searchOpensGlobal || showGlobalSearchAction) {
+                                        IconButton(onClick = { if (searchOpensGlobal) onOpenSearch() else openManage(false) }) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Search,
+                                                contentDescription =
+                                                    stringResource(
+                                                        if (searchOpensGlobal) R.string.search else R.string.search_subscriptions,
+                                                    ),
+                                            )
+                                        }
+                                    }
+                                },
+                            )
+                        },
+                    ) { topPadding ->
+                        if (uiState.subscribedChannels.isEmpty()) {
+                            SubscriptionsEmptyState(modifier = Modifier.padding(top = topPadding).fillMaxSize())
+                        } else if (showPosts && uiState.showPostsChip) {
+                            SubscriptionPostsContent(
+                                channelIds = uiState.selectedGroupScope(),
+                                listState = postsListState,
+                                onChannelClick = onChannelClick,
+                                onVideoClick = onVideoClick,
+                                header = {
+                                    SubscriptionsFeedHeader(
+                                        state = uiState,
+                                        topChannels = topChannels,
+                                        onChannelClick = onChannelClick,
+                                        onViewAllClick = { openManage(false) },
+                                        onMusicSubscriptionsClick = { openManage(true) },
+                                        onGroupSelected = viewModel::selectGroup,
+                                        onManageGroups = { showGroupsDialog = true },
+                                        postsSelected = true,
+                                        onPostsClick = { showPosts = false },
+                                        pinnedCount = channels.pinnedCount,
+                                        onTogglePin = { viewModel.togglePin(it.id) },
+                                    )
+                                },
+                                topPadding = topPadding,
+                            )
+                        } else {
+                            SubscriptionsFeedContent(
                                 state = uiState,
+                                videos = videos,
                                 topChannels = topChannels,
+                                gridState = feedGridState,
+                                columnPreference = columnPreference,
+                                onRefresh = {
+                                    viewModel.pullToRefresh()
+                                    accountRefresh.refreshSubscriptions()
+                                },
+                                onVideoClick = onVideoClick,
+                                onShortClick = onShortClick,
                                 onChannelClick = onChannelClick,
                                 onViewAllClick = { openManage(false) },
                                 onMusicSubscriptionsClick = { openManage(true) },
                                 onGroupSelected = viewModel::selectGroup,
                                 onManageGroups = { showGroupsDialog = true },
-                                postsSelected = true,
-                                onPostsClick = { showPosts = false },
+                                onRetryFailedChannels = viewModel::retryFailedChannels,
+                                onDismissFailedChannels = viewModel::dismissFailedChannels,
+                                onPostsClick = { showPosts = true }.takeIf { uiState.showPostsChip },
                                 pinnedCount = channels.pinnedCount,
                                 onTogglePin = { viewModel.togglePin(it.id) },
+                                topPadding = topPadding,
+                                onShowNewVideos = viewModel::showNewVideos,
+                                olderVideos = olderVideos.takeIf { servesOlderVideos },
+                                onReachedEnd = viewModel.groupBacklog::reachedEnd.takeIf { servesOlderVideos },
                             )
-                        },
-                    )
-                } else {
-                    SubscriptionsFeedContent(
-                        state = uiState,
-                        videos = videos,
-                        topChannels = topChannels,
-                        gridState = feedGridState,
-                        columnPreference = columnPreference,
-                        onRefresh = viewModel::refreshFeed,
-                        onVideoClick = onVideoClick,
-                        onShortClick = onShortClick,
-                        onChannelClick = onChannelClick,
-                        onViewAllClick = { openManage(false) },
-                        onMusicSubscriptionsClick = { openManage(true) },
-                        onGroupSelected = viewModel::selectGroup,
-                        onManageGroups = { showGroupsDialog = true },
-                        onRetryFailedChannels = viewModel::retryFailedChannels,
-                        onDismissFailedChannels = viewModel::dismissFailedChannels,
-                        onPostsClick = { showPosts = true }.takeIf { uiState.showPostsChip },
-                        pinnedCount = channels.pinnedCount,
-                        onTogglePin = { viewModel.togglePin(it.id) },
-                    )
+                        }
+                    }
                 }
             }
         }

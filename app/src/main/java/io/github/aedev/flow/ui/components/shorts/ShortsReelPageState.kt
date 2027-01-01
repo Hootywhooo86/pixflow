@@ -11,8 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.local.ShortsPlayerUiMode
+import io.github.aedev.flow.ui.components.videoplayer.subtitle.SubtitleStyle
 
 internal const val SHORTS_PLAYBACK_LOOP = "loop"
+internal const val SHORTS_PLAYBACK_ONCE = "play_once"
 internal const val SHORTS_PLAYBACK_AUTO_NEXT = "auto_next"
 internal const val SHORTS_PLAYBACK_AUTO_INTERVAL = "auto_interval"
 
@@ -37,6 +39,7 @@ internal data class ShortsReelSettings(
     val customSpeedsEnabled: Boolean,
     val customSpeedPresetsRaw: String,
     val speedSliderEnabled: Boolean,
+    val subtitleStyle: SubtitleStyle = SubtitleStyle(),
 )
 
 @Stable
@@ -45,6 +48,7 @@ internal class ShortsReelPageState {
     var currentPosition by mutableLongStateOf(0L)
     var duration by mutableLongStateOf(0L)
     var isBuffering by mutableStateOf(false)
+    var hasEnded by mutableStateOf(false)
     var showPauseIndicator by mutableStateOf(false)
     var showLikeAnimation by mutableStateOf(false)
     var isFastForwarding by mutableStateOf(false)
@@ -53,6 +57,19 @@ internal class ShortsReelPageState {
     var dragProgress by mutableFloatStateOf(0f)
 }
 
+/** Whether a Short that reached its end waits for a replay, rather than moving on by itself. */
+internal fun showsShortsReplay(
+    playbackMode: String,
+    hasEnded: Boolean,
+    sheetOpen: Boolean,
+    isInPip: Boolean,
+): Boolean =
+    hasEnded &&
+        !sheetOpen &&
+        !isInPip &&
+        playbackMode != SHORTS_PLAYBACK_AUTO_NEXT &&
+        playbackMode != SHORTS_PLAYBACK_AUTO_INTERVAL
+
 @Stable
 internal class ShortsReelSessionState {
     var hasRecordedWatched by mutableStateOf(false)
@@ -60,6 +77,9 @@ internal class ShortsReelSessionState {
     var lastProgressSavedAt by mutableLongStateOf(0L)
     var showOnDemandControls by mutableStateOf(false)
     var hasReportedDwell by mutableStateOf(false)
+
+    /** Whole plays since the reel last came on screen; only the Shorts log reads it, so nothing recomposes on it. */
+    var loops = 0
 }
 
 @Stable
@@ -81,6 +101,7 @@ internal fun rememberShortsReelSettings(playerPreferences: PlayerPreferences): S
     val customSpeedsEnabled by playerPreferences.customSpeedsEnabled.collectAsState(initial = false)
     val customSpeedPresetsRaw by playerPreferences.customSpeedPresets.collectAsState(initial = "")
     val speedSliderEnabled by playerPreferences.speedSliderEnabled.collectAsState(initial = false)
+    val subtitleStyle by playerPreferences.subtitleStyle.collectAsState(initial = SubtitleStyle())
 
     return ShortsReelSettings(
         playbackMode = playbackMode,
@@ -92,5 +113,6 @@ internal fun rememberShortsReelSettings(playerPreferences: PlayerPreferences): S
         customSpeedsEnabled = customSpeedsEnabled,
         customSpeedPresetsRaw = customSpeedPresetsRaw,
         speedSliderEnabled = speedSliderEnabled,
+        subtitleStyle = subtitleStyle,
     )
 }

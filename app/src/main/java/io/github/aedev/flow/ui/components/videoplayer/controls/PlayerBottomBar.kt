@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -36,13 +37,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.github.aedev.flow.R
+import io.github.aedev.flow.innertube.models.response.VideoChapter
+import io.github.aedev.flow.ui.components.shared.MediaSeekBarRowHeight
 import io.github.aedev.flow.ui.pixel.CircleShape
 import io.github.aedev.flow.ui.pixel.Icon
 import io.github.aedev.flow.ui.theme.PlayerScrim
 import io.github.aedev.flow.ui.theme.PlayerScrimAffordance
 import io.github.aedev.flow.ui.theme.PlayerScrimContent
 import io.github.aedev.flow.ui.theme.PlayerScrimContentSecondary
-import org.schabi.newpipe.extractor.stream.StreamSegment
+
+// YouTube's quick actions start 12 dp below the seek line (`quick_actions_container` paddingTop), and
+// the line runs through the middle of the seek bar's touch row, so the row is pulled up into it.
+private val BelowSeekLineGap = 12.dp
 
 /** A tappable text pill on video: the playback speed and the current quality. */
 @Composable
@@ -84,9 +90,9 @@ data class PlayerBottomBarMetrics(
     val pillHeight: Dp,
     val pillsRowMinHeight: Dp,
     val actionSpacing: Dp,
-    val horizontalPadding: Dp,
-    val seekbarHorizontalPadding: Dp,
-    val seekbarBottomPadding: Dp,
+    val horizontalPadding: () -> Dp,
+    val seekbarHorizontalPadding: () -> Dp,
+    val seekbarBottomPadding: () -> Dp,
     val expandIconSize: Dp,
     val chapterMaxWidth: Dp,
 )
@@ -104,7 +110,7 @@ internal fun PlayerBottomBar(
     showRemainingTime: Boolean,
     showCommentsButton: Boolean,
     isCommentsPanelOpen: Boolean,
-    currentChapter: StreamSegment?,
+    currentChapter: VideoChapter?,
     compactQualityLabel: String?,
     speedIndicatorLabel: String?,
     seekbarContent: PlayerSeekbarContent,
@@ -116,6 +122,11 @@ internal fun PlayerBottomBar(
     hidePills: Boolean,
     modifier: Modifier = Modifier,
     isLayerVisible: () -> Boolean = { true },
+    onFineScrub: (() -> Unit)? = null,
+    isPlaying: Boolean = true,
+    hangsBelowVideo: Boolean = false,
+    relativeDrag: Boolean = false,
+    belowSeekbar: (@Composable () -> Unit)? = null,
 ) {
     val accentColor = MaterialTheme.colorScheme.primary
     // Faded rather than removed: the pills hold the height the seek bar sits at, and a bar that
@@ -131,7 +142,7 @@ internal fun PlayerBottomBar(
             modifier
                 .fillMaxWidth()
                 .playerEdgeScrim(ScrimEdge.Bottom, PlayerScrim.copy(alpha = BOTTOM_BAR_SCRIM_ALPHA))
-                .padding(bottom = metrics.seekbarBottomPadding),
+                .insetPadding(bottom = metrics.seekbarBottomPadding),
     ) {
         Row(
             modifier =
@@ -140,11 +151,8 @@ internal fun PlayerBottomBar(
                     .heightIn(min = metrics.pillsRowMinHeight)
                     .zIndex(1f)
                     .graphicsLayer { alpha = pillsAlpha }
-                    .padding(
-                        start = metrics.horizontalPadding,
-                        end = metrics.horizontalPadding,
-                        top = if (isFullscreen) 4.dp else 0.dp,
-                    ),
+                    .insetPadding(metrics.horizontalPadding)
+                    .padding(top = if (isFullscreen) 4.dp else 0.dp),
             horizontalArrangement = Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -169,11 +177,12 @@ internal fun PlayerBottomBar(
                     duration = duration,
                     isLive = isLive,
                     showRemainingTime = showRemainingTime,
-                    onClick = { if (isLive) actions.onLiveClick() else actions.onToggleRemainingTime() },
+                    onClick = if (isLive) actions.onLiveClick else actions.onToggleRemainingTime,
                     modifier = Modifier.height(metrics.pillHeight),
                     containerColor =
                         if (isPortraitFullscreen) Color.Transparent else PlayerScrimAffordance,
                     isLayerVisible = isLayerVisible,
+                    isPlaying = isPlaying,
                 )
 
                 if (currentChapter != null) {
@@ -248,7 +257,28 @@ internal fun PlayerBottomBar(
             onScrubProgress = onScrubProgress,
             onScrubFinished = onScrubFinished,
             isScrubbing = isScrubbing,
+            modifier = if (hangsBelowVideo) Modifier.hangBelowVideoEdge() else Modifier,
             seekbarZIndex = 2f,
+            onFineScrub = onFineScrub,
+            relativeDrag = relativeDrag,
         )
+
+        if (belowSeekbar != null) {
+            Box(
+                modifier =
+                    Modifier
+                        .graphicsLayer { alpha = pillsAlpha }
+                        .insetPadding(start = metrics.seekbarHorizontalPadding)
+                        .layout { measurable, constraints ->
+                            val shift = (MediaSeekBarRowHeight / 2 - BelowSeekLineGap).roundToPx()
+                            val placeable = measurable.measure(constraints)
+                            layout(placeable.width, (placeable.height - shift).coerceAtLeast(0)) {
+                                placeable.place(0, -shift)
+                            }
+                        },
+            ) {
+                belowSeekbar()
+            }
+        }
     }
 }

@@ -1,7 +1,6 @@
 package io.github.aedev.flow.ui.screens.settings.diagnostics
 
 import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +17,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Title
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -53,6 +53,8 @@ import io.github.aedev.flow.ui.components.shared.FlowLoadingIndicator
 import io.github.aedev.flow.ui.components.shared.FlowToggleOption
 import io.github.aedev.flow.ui.pixel.TextButton
 import io.github.aedev.flow.ui.screens.settings.index.DiagnosticsIndex
+import io.github.aedev.flow.ui.utils.rememberDocumentPickerAvailable
+import io.github.aedev.flow.ui.utils.rememberPickerLauncher
 import io.github.aedev.flow.utils.copyPlainText
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -77,6 +79,7 @@ internal fun DiagnosticsScreen(
     val session by viewModel.session.collectAsStateWithLifecycle()
     val crashes by viewModel.crashes.collectAsStateWithLifecycle()
     val snapshotCount by viewModel.snapshotCount.collectAsStateWithLifecycle()
+    val hasShortsLog by viewModel.hasShortsLog.collectAsStateWithLifecycle()
     val profileState by viewModel.profileState.collectAsStateWithLifecycle()
     var profileToDelete by remember { mutableStateOf<Profile?>(null) }
     val newProfileName = stringResource(R.string.diagnostics_profile_new_name, (profileState?.profiles?.size ?: 0) + 1)
@@ -92,11 +95,23 @@ internal fun DiagnosticsScreen(
     val exportedMessage = stringResource(R.string.diagnostics_snapshot_exported)
     val exportFailedMessage = stringResource(R.string.diagnostics_snapshot_export_failed)
     val noSnapshotText = stringResource(R.string.diagnostics_no_home_snapshot)
+    val shortsLogExportedMessage = stringResource(R.string.diagnostics_shorts_log_exported)
+    val shortsLogFailedMessage = stringResource(R.string.diagnostics_shorts_log_export_failed)
+    val noShortsLogText = stringResource(R.string.diagnostics_no_shorts_log)
+    val canPickFile = rememberDocumentPickerAvailable()
     val exportSnapshot =
-        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gzip")) { uri ->
+        rememberPickerLauncher(ActivityResultContracts.CreateDocument("application/gzip")) { uri ->
             if (uri != null) {
                 scope.launch {
                     snackbarHostState.showSnackbar(if (viewModel.exportSnapshot(uri)) exportedMessage else exportFailedMessage)
+                }
+            }
+        }
+    val exportShortsLog =
+        rememberPickerLauncher(ActivityResultContracts.CreateDocument("application/gzip")) { uri ->
+            if (uri != null) {
+                scope.launch {
+                    snackbarHostState.showSnackbar(if (viewModel.exportShortsLog(uri)) shortsLogExportedMessage else shortsLogFailedMessage)
                 }
             }
         }
@@ -148,13 +163,29 @@ internal fun DiagnosticsScreen(
                 onCheckedChange = viewModel::setRecordingSnapshots,
                 icon = Icons.Outlined.FiberManualRecord,
             )
-            nav(
-                DiagnosticsIndex.exportSnapshot,
-                icon = Icons.Outlined.FileDownload,
-                showChevron = false,
-                enabled = snapshotCount > 0,
-                value = noSnapshotText.takeIf { snapshotCount == 0 },
-                onClick = { exportSnapshot.launch("flow_home_snapshot_${LocalDate.now()}.json.gz") },
+            if (canPickFile) {
+                nav(
+                    DiagnosticsIndex.exportSnapshot,
+                    icon = Icons.Outlined.FileDownload,
+                    showChevron = false,
+                    enabled = snapshotCount > 0,
+                    value = noSnapshotText.takeIf { snapshotCount == 0 },
+                    onClick = { exportSnapshot.launch("flow_home_snapshot_${LocalDate.now()}.json.gz") },
+                )
+                nav(
+                    DiagnosticsIndex.exportShortsLog,
+                    icon = Icons.Outlined.FileDownload,
+                    showChevron = false,
+                    enabled = hasShortsLog,
+                    value = noShortsLogText.takeIf { !hasShortsLog },
+                    onClick = { exportShortsLog.launch("flow_shorts_log_${LocalDate.now()}.jsonl.gz") },
+                )
+            }
+            switch(
+                DiagnosticsIndex.titlePhrases,
+                state = viewModel.titlePhrases,
+                onCheckedChange = viewModel::setTitlePhrases,
+                icon = Icons.Outlined.Title,
             )
         }
         if (BuildConfig.DEBUG) {

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +36,7 @@ private val CardInset = 16.dp
 fun TvHomeScreen(
     viewModel: HomeViewModel,
     onVideoClick: (Video) -> Unit,
+    onContinueWatchingClick: (Video) -> Unit,
     onPlayPlaylist: (List<Video>, String) -> Unit,
     onOpenLibrary: () -> Unit,
     modifier: Modifier = Modifier,
@@ -71,7 +71,6 @@ fun TvHomeScreen(
         if (feedEnabled && chips.chips.size > 1) {
             HomeChipRow(
                 state = chips,
-                scrollState = rememberTopAppBarState(),
                 onSelect = viewModel::selectChip,
                 modifier = Modifier.dpadFocusGroup(),
             )
@@ -96,6 +95,7 @@ fun TvHomeScreen(
                 isListView = false,
                 homeFeedEnabled = feedEnabled,
                 onVideoClick = onVideoClick,
+                onContinueWatchingClick = onContinueWatchingClick,
                 onPlayMix = onPlayPlaylist,
                 onShortClick = {},
                 onNavigateToHistory = onOpenLibrary,

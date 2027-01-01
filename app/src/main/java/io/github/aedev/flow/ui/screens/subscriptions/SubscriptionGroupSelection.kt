@@ -1,5 +1,6 @@
 package io.github.aedev.flow.ui.screens.subscriptions
 
+import io.github.aedev.flow.data.model.Channel
 import io.github.aedev.flow.data.model.SubscriptionGroup
 
 /** The Ungrouped chip's selection value and row name. No typed group name can hold a NUL. */
@@ -9,6 +10,14 @@ internal const val UNGROUPED_GROUP_KEY = "\u0000ungrouped"
 internal const val UNGROUPED_LAST = -1
 
 internal fun SubscriptionGroup.isUngrouped(): Boolean = name == UNGROUPED_GROUP_KEY
+
+/** The group settings the Subscriptions screen follows, read together. */
+internal data class SubscriptionGroupSettings(
+    val hidden: Set<String>,
+    val outOfAll: Set<String>,
+    val allChip: Boolean,
+    val enabled: Boolean,
+)
 
 /** Subscribed channels that are in no group, in subscription order. */
 internal fun ungroupedChannelIds(
@@ -53,3 +62,13 @@ internal fun groupSelectionScope(
         UNGROUPED_GROUP_KEY -> ungroupedChannelIds(subscribedIds, groups)
         else -> groups.find { it.name == selected }?.channelIds?.toSet()
     }
+
+/** [channels] with the ones in [memberIds] first, both parts keeping their order, so editing a group starts from its channels. */
+internal fun groupMembersFirst(
+    channels: List<Channel>,
+    memberIds: Set<String>,
+): List<Channel> {
+    if (memberIds.isEmpty()) return channels
+    val (members, others) = channels.partition { it.id in memberIds }
+    return members + others
+}

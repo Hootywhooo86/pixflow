@@ -25,7 +25,7 @@ import javax.inject.Singleton
  * The one place viewing activity enters the recap ledger. Every call is fire-and-forget on the
  * recorder's own scope, so a player or ViewModel tearing down never loses its last session.
  * Nothing is recorded during Deep Flow, matching the music ledger, and views wait out paused watch
- * history too; see [RecapEntry]. Local files are never recorded.
+ * history too; see [RecapEntry]. Device files count their time and views, with no channel or topics.
  */
 @Singleton
 class VideoStatsRecorder
@@ -77,6 +77,11 @@ class VideoStatsRecorder
         fun onAction(action: LedgerAction) =
             record(RecapEntry.ACTIVITY) {
                 locked { VideoStatsLedgerOps.recordAction(it, System.currentTimeMillis(), action) }
+            }
+
+        fun onActionUndone(action: LedgerAction) =
+            record(RecapEntry.FORGET) {
+                locked { VideoStatsLedgerOps.unrecordAction(it, System.currentTimeMillis(), action) }
             }
 
         /** A submitted search; [query] is null when search history is off, so only the count is kept. */

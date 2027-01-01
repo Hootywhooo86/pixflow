@@ -46,6 +46,7 @@ internal fun IntegrationsScreen(
     val deArrow by viewModel.deArrow.collectAsStateWithLifecycle()
     val deArrowRandomFrame by viewModel.deArrowRandomFrame.collectAsStateWithLifecycle()
     val deArrowThumbnailsOnly by viewModel.deArrowThumbnailsOnly.collectAsStateWithLifecycle()
+    val deArrowTitlesOnly by viewModel.deArrowTitlesOnly.collectAsStateWithLifecycle()
     val discordState by viewModel.discordState.collectAsStateWithLifecycle()
     val aiListBlock by viewModel.aiListBlock.collectAsStateWithLifecycle()
     val aiListWarn by viewModel.aiListWarn.collectAsStateWithLifecycle()
@@ -53,6 +54,8 @@ internal fun IntegrationsScreen(
     val aiMusic by viewModel.aiMusic.collectAsStateWithLifecycle()
     val aiListStatusText = aiListStatusText(isOn = aiListBlock || aiListWarn || aiMusic, status = aiListStatus)
     val aiListStatusTitle = stringResource(R.string.ai_list_status_title)
+    val aiHidden by viewModel.aiHidden.collectAsStateWithLifecycle()
+    val aiHiddenText = aiHiddenText(aiHidden, channelsOn = aiListBlock, musicOn = aiMusic)
     val aiListSource by viewModel.aiListSource.collectAsStateWithLifecycle()
     val aiReport by viewModel.aiReport.collectAsStateWithLifecycle()
     val aiReportName by viewModel.aiReportName.collectAsStateWithLifecycle()
@@ -94,18 +97,25 @@ internal fun IntegrationsScreen(
         }
         group(key = "integrations.dearrow.group", header = R.string.player_settings_dearrow) {
             switch(IntegrationsIndex.deArrow, viewModel.deArrow, viewModel::setDeArrow, icon = Icons.Outlined.AutoFixHigh)
-            // With thumbnails only, a frame is the only fallback left, so the row reads on; the stored value is kept.
+            switch(
+                IntegrationsIndex.deArrowTitlesOnly,
+                viewModel.deArrowTitlesOnly,
+                viewModel::setDeArrowTitlesOnly,
+                enabled = deArrow,
+            )
+            // With thumbnails only, a frame is the only fallback left, so the row reads on. With titles
+            // only, no DeArrow image is shown, so both thumbnail rows read off. Stored values are kept.
             switch(
                 IntegrationsIndex.deArrowRandomFrame,
-                checked = deArrowRandomFrame || deArrowThumbnailsOnly,
+                checked = !deArrowTitlesOnly && (deArrowRandomFrame || deArrowThumbnailsOnly),
                 onCheckedChange = viewModel::setDeArrowRandomFrame,
-                enabled = deArrow && !deArrowThumbnailsOnly,
+                enabled = deArrow && !deArrowThumbnailsOnly && !deArrowTitlesOnly,
             )
             switch(
                 IntegrationsIndex.deArrowThumbnailsOnly,
-                viewModel.deArrowThumbnailsOnly,
-                viewModel::setDeArrowThumbnailsOnly,
-                enabled = deArrow,
+                checked = deArrowThumbnailsOnly && !deArrowTitlesOnly,
+                onCheckedChange = viewModel::setDeArrowThumbnailsOnly,
+                enabled = deArrow && !deArrowTitlesOnly,
             )
             switch(IntegrationsIndex.deArrowBadge, viewModel.deArrowBadge, viewModel::setDeArrowBadge, enabled = deArrow)
         }
@@ -113,6 +123,7 @@ internal fun IntegrationsScreen(
             viewModel = viewModel,
             statusTitle = aiListStatusTitle,
             statusText = aiListStatusText,
+            hiddenText = aiHiddenText,
             musicOn = aiMusic,
             sourceLabel = aiListSourceLabel,
             reportName = aiReportNameLabel,
@@ -120,6 +131,7 @@ internal fun IntegrationsScreen(
             onOpenSource = { url -> runCatching { uriHandler.openUri(url) } },
             onEditServer = { dialog = IntegrationsDialog.AI_LIST_SOURCE },
             onEditReportName = { dialog = IntegrationsDialog.AI_REPORT_NAME },
+            onOpenHidden = { dialog = IntegrationsDialog.AI_HIDDEN },
         )
         group(key = "integrations.dislikes.group", header = R.string.player_settings_rytd_title) {
             switch(IntegrationsIndex.dislikes, viewModel.dislikes, viewModel::setDislikes, icon = Icons.Outlined.ThumbDownOffAlt)
@@ -131,6 +143,7 @@ internal fun IntegrationsScreen(
                 onConnect = { dialog = IntegrationsDialog.DISCORD_RISK },
                 onUnlink = viewModel::unlinkDiscord,
                 onRetry = viewModel::retryDiscord,
+                onCustomize = { onNavigate(SettingsTarget(SettingsDestination.DISCORD_PRESENCE)) },
             )
         }
     }

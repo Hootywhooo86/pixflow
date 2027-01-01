@@ -53,7 +53,8 @@ class PixflowBrandingTest {
 
     @Test
     fun `no text in any language names Flow`() {
-        val flow = Regex("""(?<![A-Za-z0-9_])(Flow|FLOW)(?![A-Za-z0-9])|flow-tube|A-EDev""")
+        val flow =
+            Regex("""(?<![A-Za-z0-9_])(Flow|FLOW)(?![A-Za-z0-9])|flow-tube|A-EDev|(?<![\p{L}\p{M}])(ফ্লো|ஃப்ளோ|فلو|फ्लो)(?![\p{L}\p{M}])""")
         val strings =
             R.string::class.java.fields
                 .filter { it.type == Int::class.javaPrimitiveType }

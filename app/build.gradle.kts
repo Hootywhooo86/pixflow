@@ -554,7 +554,8 @@ abstract class PixflowBrandStrings : DefaultTask() {
         val target = output.get().asFile.apply { deleteRecursively() }
         val entry = Regex("""<(string|plurals|string-array)\b[^>]*\bname="([^"]+)"[^>]*>.*?</\1>""", RegexOption.DOT_MATCHES_ALL)
         val comment = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL)
-        val brand = Regex("""(?<![A-Za-z0-9_])Flow(?![A-Za-z0-9_])""")
+        // Some translations spell the name in their own script: Bengali, Tamil, Urdu and Hindi.
+        val brand = Regex("""(?<![A-Za-z0-9_])Flow(?![A-Za-z0-9_])|(?<![\p{L}\p{M}])(?:ফ্লো|ஃப்ளோ|فلو|फ्लो)(?![\p{L}\p{M}])""")
         val deep = Regex("""(?<=Deep[ -])Flow(?![A-Za-z0-9_])""")
         val seen = mutableSetOf<String>()
         strings.files.groupBy { it.parentFile.name }.forEach { (folder, files) ->
